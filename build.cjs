@@ -1,0 +1,5 @@
+const fs=require('fs')
+const read=f=>fs.readFileSync('src/'+f,'utf8')
+const code=['icons','glb','sample','render','ui'].map(n=>read(n+'.js')).join('\n')
+new Function(code)
+fs.writeFileSync('dist/index.html',read('page.html').replace('/*BUNDLE*/',()=>code))

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:;">
+<title>GLB Viewer · 模型预览</title>
+<style>
+*{box-sizing:border-box} :root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;color-scheme:dark;--bg:#18191e;--panel:#1b1c22;--line:#303139;--muted:#a5a7b4;--accent:#8974ff;--text:#f5f5fa}
+body{margin:0;color:var(--text);background:var(--bg);height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;user-select:none}
+button,select,input{font:inherit;color:inherit;cursor:pointer}button,select{border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:8px;transition:background .15s,color .15s}
+button:hover{background:#ffffff12;color:white}button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible{outline:2px solid #b6a9ff;outline-offset:3px}svg{width:19px;height:19px;flex:none;display:block}
+header,.flex,.row,nav,footer{display:flex;align-items:center}header{position:relative;z-index:2;gap:20px;padding:0 24px;height:68px;flex:none;border-bottom:1px solid var(--line);background:#17181d;font-size:14px}
+.brand{gap:10px;letter-spacing:-.7px;font-size:21px;font-weight:700;white-space:nowrap}.brand svg{width:33px;height:36px}
+.div{width:1px;height:22px;background:#37383e;flex:none}.filename{gap:9px;color:#d4d5df;min-width:0}.filename svg{color:var(--muted);width:17px}
+#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sample{font-size:12px;padding:2px 7px;background:#302b46;border-radius:5px;color:#b6a8ff;flex:none}
+.spacer{flex:1}.primary{padding:0 17px;height:38px;color:white;background:#7862ee;font-weight:550;box-shadow:0 1px 0 #ffffff22 inset}.primary:hover{background:#8973ff}
+.square{width:34px;height:34px;color:var(--muted);flex:none}#help svg{width:21px;height:21px}
+main{display:flex;min-height:0;flex:1;position:relative}
+#stage{flex:1;min-width:0;position:relative;overflow:hidden;background:#24262e}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#views,nav,#clips{position:absolute;background:#1c1d24ed;box-shadow:0 4px 16px #08081121;border:1px solid #ffffff1c;border-radius:9px}
+#views{left:24px;top:22px;display:flex;align-items:center;color:#e0e1eb}#views select{height:36px;padding:0 32px 0 38px;font-size:14px}#views>svg{position:absolute;left:12px;pointer-events:none;width:17px}
+select{appearance:none;width:100%;outline:none}option{color:#eee;background:#25262e}.select{position:relative}.select:after{content:'';position:absolute;right:14px;top:calc(50% - 5px);width:6px;height:6px;border:solid #b3b4bf;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);pointer-events:none}
+#axes{width:90px;height:90px;position:absolute;right:18px;top:14px;overflow:visible}#axes text{font:600 11px Arial;pointer-events:none}#axes g{cursor:pointer}#axes g:hover circle{stroke:white;stroke-width:2}
+nav{bottom:50px;left:50%;transform:translateX(-50%);height:51px;padding:5px 8px;gap:4px;border-radius:14px;box-shadow:0 6px 22px #0b0c123d}
+nav button{width:39px;height:39px;color:#d8d9e3}nav button:hover{background:#3b3c47}nav .div{margin:0 4px;height:19px}nav button[aria-pressed=true]{color:#ac9dff;background:#8672ff24}
+footer{position:absolute;bottom:17px;justify-content:center;gap:22px;width:100%;font-size:12px;color:#b6b8c5;pointer-events:none;text-shadow:0 1px 4px #0004}footer span{gap:6px}footer svg{width:15px;height:15px}#stage.light footer{color:#434650;text-shadow:none}
+aside{width:clamp(284px,22vw,334px);flex:none;background:var(--panel);border-left:1px solid var(--line);overflow:auto;scrollbar-width:thin;scrollbar-color:#383943 transparent;font-size:14px}
+.tabs{display:flex;height:59px;gap:26px;padding:0 22px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;color:#9d9fac;font-size:15px;font-weight:550;position:relative;border-radius:0;gap:7px}.tabs button:hover{color:white;background:none}.tabs button[aria-selected=true]{color:#f5f4ff}.tabs button[aria-selected=true]:after{content:'';position:absolute;bottom:-1px;height:2px;background:#9683ff;left:0;right:0}.tabs button[aria-selected=true] svg{color:#a190ff}.tabs svg{width:17px}
+section{padding:23px 22px;border-bottom:1px solid var(--line)}h3{margin:0 0 17px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:9px}h3 svg{color:#a9aabb;width:17px}
+.row{justify-content:space-between;color:#d6d7e0;gap:12px}.row+.row{margin-top:19px}
+.modes{display:flex;gap:8px}.modes button{flex:1;background:#26272f;border:1px solid #383943;color:#bbbcc9;flex-direction:column;padding:12px 0 9px;font-size:13px;gap:7px}.modes svg{width:25px;height:25px}.modes button:hover{background:#31323b}.modes button[aria-pressed=true]{border-color:#917dff;background:#332e4d;color:#b6a9ff}
+.colors{justify-content:space-between;gap:8px;padding:1px 3px}.colors button,.colorpick{height:29px;width:29px;border-radius:50%;background:var(--clr);box-shadow:0 0 0 1px #ffffff2b inset;position:relative;cursor:pointer}.colors [aria-pressed=true]{outline:2px solid #9b88ff;outline-offset:3px}.colors button:hover,.colorpick:hover{transform:scale(1.08)}.colorpick{background:conic-gradient(#fd9393,#ffd679,#88e6a9,#70cbff,#a18afe,#ff8abe,#fd9393);display:grid;place-items:center}.colorpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0}.colorpick svg{width:16px;color:#1b1c22}
+#settings .select{width:61%;font-size:14px;background:#26272f;border:1px solid #383943;border-radius:7px}#settings select,#clips select{padding:8px 28px 8px 12px}
+.range{display:flex;align-items:center;gap:12px;flex:1;min-width:0}output{font:13px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid #383943;border-radius:6px;background:#26272f;text-align:center;min-width:46px}
+input[type=range]{appearance:none;min-width:0;flex:1;margin:0;height:4px;border-radius:10px;background:linear-gradient(to right,var(--accent) var(--fill),#40414a var(--fill))}input[type=range]::-webkit-slider-thumb{appearance:none;background:#ece8ff;width:13px;height:13px;box-shadow:0 0 0 1px #9484fb;border-radius:50%}
+.switch{justify-content:start;background:#42434e;border-radius:13px;width:36px;height:21px;padding:3px}.switch:after{content:'';height:15px;width:15px;background:white;border-radius:50%;transition:transform .15s}.switch:hover{background:#555663}.switch[aria-checked=true]{background:#826af5}.switch[aria-checked=true]:after{transform:translateX(15px)}
+.reset{width:calc(100% - 44px);height:38px;border:1px solid #393a44;margin:22px;color:#c5c6d1}.reset svg{width:16px}
+#info b{overflow-wrap:anywhere;font-weight:500;color:white;text-align:right;max-width:68%;user-select:text}.row>span{flex:none}#info .row{color:var(--muted)}
+#drop,#busy,#shade{position:absolute;inset:0;background:#12121cbb;display:grid;place-items:center;z-index:4;pointer-events:none}
+#drop{margin:15px;border-radius:15px;border:2px dashed #ad9dff;font-size:18px}#toast{position:absolute;max-width:88%;left:50%;top:20%;transform:translateX(-50%);padding:12px 20px;background:#18191fee;border:1px solid #484955;border-radius:9px;box-shadow:0 3px 16px #0002;font-size:14px;z-index:6}
+dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;border-radius:16px;width:min(92%,420px);font-size:14px}dialog::backdrop{background:#08091099}dialog p{line-height:1.8;color:#bdbecb}h2{margin:0;font-size:19px}dialog form{justify-content:end;gap:14px;margin-top:20px}
+#clips{bottom:112px;left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:80%;font-size:14px}#clips .select{max-width:190px;min-width:0}
+#small,#shade,#exit{display:none}body.focus aside,body.focus header,body.focus #shade{display:none}body.focus #exit{display:flex;position:absolute;top:24px;left:50%;transform:translateX(-50%);background:#191a20aa;font-size:13px;padding:8px 12px}
+[hidden]{display:none!important}
+@media(max-height:800px){section{padding-block:17px}h3{margin-bottom:13px}.row+.row{margin-top:15px}.tabs{height:52px}.reset{margin-block:16px}header{height:60px}}
+@media(max-width:860px){#small{display:flex}header{gap:10px;padding:0 14px;height:58px}.brand{font-size:18px;gap:6px}.brand svg{width:28px}.primary{padding:0 12px}aside{display:none;position:absolute;inset:0 0 0 auto;z-index:5;width:min(310px,85%)}.panel aside{display:block}.panel #shade{display:block;pointer-events:auto}#views{top:15px;left:15px}#axes{top:7px;right:7px;width:77px;height:77px}#sample{display:none}}
+@media(max-width:620px){.filename{position:absolute;top:60px;left:15px;max-width:60vw;font-size:13px;background:#1c1d24c4;padding:6px 10px;border-radius:6px}header .div{display:none}#views{top:44px}#help{display:none}footer{gap:10px}footer span{display:none!important}footer:after{content:"单指旋转 · 双指平移或缩放"}nav{gap:0}nav button{width:36px}#axes{top:10px}.brand{font-size:17px}header{gap:6px}nav{bottom:44px}}
+#welcome{display:none}
+.empty aside,.empty .filename,.empty header .div,.empty #small,.empty #views,.empty #axes,.empty nav{display:none}
+.empty #welcome{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);display:flex;align-items:center;flex-direction:column;text-align:center;width:100%;pointer-events:none}
+#welcome>svg{width:min(320px,70vw,44vh);height:auto;filter:drop-shadow(0 12px 19px #37229240)}
+#welcome h1{font-size:clamp(24px,3vw,32px);font-weight:600;letter-spacing:.3px;margin:clamp(14px,3.6vh,36px) 0 10px}
+#welcome p{font-size:15px;margin:0 0 29px;color:#b6b8c9}
+#welcome div{gap:14px;pointer-events:auto}#welcome button{height:45px;padding:0 23px;font-size:15px;border-radius:9px}#demo{border:1px solid #ffffff30;background:#343640}#demo:hover{background:#424553}
+.empty footer{bottom:26px}.empty #help{display:flex}
+@media(max-height:520px){#welcome>svg{width:24vh}#welcome h1{font-size:21px}#welcome p{margin-bottom:14px}.empty footer{display:none}}
+</style>
+</head>
+<body class="empty">
+<header>
+<div class="brand flex"><svg viewBox="0 0 36 36" fill="none" stroke-linejoin="round" stroke-width="2.7"><path d="M18 2 33 10.5 18 19 3 10.5Z" fill="#ab9aff" stroke="#ab9aff"/><path d="M3 15 15.8 22.2V34L3 26.5Z" fill="#8467ff" stroke="#8467ff"/><path d="M33 15 20.2 22.2V34L33 26.5Z" fill="#6851d8" stroke="#6851d8"/></svg>GLB Viewer</div>
+<i class="div"></i><div class="filename flex"><i data-i="file"></i><span id="name">Rover.glb</span><span id="sample">示例</span></div>
+<div class="spacer"></div>
+<button class="square" id="help" title="操作帮助" data-i="help"></button>
+<button class="primary" id="open" data-i="folder">打开文件</button><input hidden type="file" accept=".glb,model/gltf-binary" id="file">
+<button class="square" id="small" title="显示设置" data-i="settings"></button>
+</header>
+<main>
+<div id="stage">
+<canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><div id="welcome">
+<svg viewBox="0 0 300 212" fill="none" aria-hidden="true">
+<defs>
+<radialGradient id="halo"><stop stop-color="#8465ff" stop-opacity=".52"/><stop offset="1" stop-color="#7051ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="top" x2=".7" y2="1"><stop stop-color="#d2c7ff"/><stop offset="1" stop-color="#826aff"/></linearGradient>
+<linearGradient id="l" x2=".4" y2="1"><stop stop-color="#ad99ff"/><stop offset="1" stop-color="#5c43d2"/></linearGradient>
+<linearGradient id="r" x2=".5" y2="1"><stop stop-color="#7357f7"/><stop offset="1" stop-color="#3a288a"/></linearGradient>
+</defs>
+<ellipse cx="150" cy="109" rx="150" ry="104" fill="url(#halo)"/>
+<g stroke="#a290ff" stroke-width="1.3" stroke-dasharray="4 5" stroke-linejoin="round">
+<path d="M150 10 236 57V151L150 199 64 151V57Z M64 57l86 48 86-48M150 105v94"/>
+<path opacity=".65" d="M150 10v93L64 151m86-48 86 48"/>
+</g>
+<g stroke-linejoin="round" stroke-width="1.6">
+<path d="M150 35 214 70 150 106 86 70Z" fill="url(#top)" stroke="#d0c7ff"/>
+<path d="M86 70 150 106V176L86 140Z" fill="url(#l)" stroke="#b39eff"/>
+<path d="M150 106 214 70V140L150 176Z" fill="url(#r)" stroke="#a995ff"/>
+<path d="M86 70 150 106 214 70M150 106V176" stroke="#e7e0ff"/>
+<path d="M118 53 182 88V122M182 53 118 88V158M86 105 150 141 214 105" opacity=".26" stroke="#fff" stroke-width="1"/>
+</g>
+<g fill="#d6ceff" stroke="#8670ff" stroke-width="2">
+<circle cx="150" cy="10" r="4"/><circle cx="64" cy="57" r="4"/><circle cx="236" cy="57" r="4"/><circle cx="64" cy="151" r="4"/><circle cx="236" cy="151" r="4"/><circle cx="150" cy="199" r="4"/></g>
+<path d="M43 101h-10m5-5v10m209-72h10m-5-5v10m6 87h8m-4-4v8M95 17h8m-4-4v8" stroke="#c4b7ff" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
+<h1>拖放 GLB 文件到这里</h1>
+<p>模型仅在本地预览，文件不会上传</p>
+<div class="flex"><button id="choose" class="primary" data-i="folder">选择文件</button><button id="demo" data-i="cube">查看示例</button></div>
+</div>
+
+<div class="select" id="views"><i data-i="cube"></i><select id="view" aria-label="切换视角"><option>透视视图</option><option>正视图</option><option>后视图</option><option>左视图</option><option>右视图</option><option>俯视图</option><option>仰视图</option></select></div>
+<svg id="axes" viewBox="-48 -48 96 96" aria-label="坐标轴"></svg>
+<button id="exit">退出全屏</button>
+<div id="clips" hidden><button id="play" class="square" title="播放动画" data-i="play"></button><div class="select"><select id="clip" aria-label="动画片段"></select></div></div>
+<nav aria-label="视图工具">
+<button id="home" title="重置视角 (R)" data-i="reset"></button><button id="fit" title="适应窗口 (F)" data-i="focus"></button>
+<i class="div"></i><button id="minus" title="缩小" data-i="minus"></button><button id="plus" title="放大" data-i="plus"></button>
+<i class="div"></i><button id="capture" title="保存截图" data-i="camera"></button><button id="full" title="全屏预览" data-i="full"></button>
+</nav>
+<footer><span class="flex" data-i="left">左键旋转</span><span class="flex" data-i="right">右键平移</span><span class="flex" data-i="wheel">滚轮缩放</span></footer>
+<div id="busy" hidden role="status">正在加载模型…</div><div id="toast" hidden role="status"></div>
+</div>
+<div id="shade"></div>
+<aside>
+<div class="tabs"><button aria-selected="true" data-i="settings" id="displayTab">显示设置</button><button aria-selected="false" data-i="info" id="infoTab">模型信息</button></div>
+<div id="settings">
+<section><h3>渲染模式</h3><div class="modes"><button data-i="material" aria-pressed="true">材质</button><button data-i="solid" aria-pressed="false">实体</button><button data-i="wire" aria-pressed="false">线框</button></div></section>
+<section><h3>背景颜色</h3><div class="colors flex">
+<button title="深空灰" style="--clr:#393c48" aria-pressed="true"></button>
+<button title="黑色" style="--clr:#0b0b0d"></button><button title="浅灰色" style="--clr:#a9aeb8"></button><button title="白色" style="--clr:#ffffff"></button><button title="蓝色" style="--clr:#547293"></button>
+<label title="自定义颜色" class="colorpick" data-i="pipette"><input id="color" aria-label="自定义背景颜色" type="color" value="#64558c"></label></div></section>
+<section><h3>环境光照</h3>
+<div class="row"><label for="studio">光照预设</label><div class="select"><select id="studio"><option>摄影棚</option><option>自然光</option><option>暖光</option><option>冷光</option></select></div></div>
+<div class="row"><label for="power">强度</label><div class="range"><input type="range" min="0" max="2" value="1" step=".05" id="power" style="--fill:50%"><output for="power" id="value">1.00</output></div></div>
+</section>
+<section><h3>场景选项</h3>
+<div class="row"><span>显示网格</span><button class="switch" role="switch" aria-label="显示网格" id="grid" aria-checked="true"></button></div>
+<div class="row"><span>地面阴影</span><button class="switch" role="switch" aria-label="地面阴影" id="shadow" aria-checked="true"></button></div>
+<div class="row"><span>自动旋转</span><button class="switch" role="switch" aria-label="自动旋转" id="spin" aria-checked="false"></button></div>
+</section>
+<button class="reset" id="reset" data-i="reset">重置设置</button>
+</div><div id="info" hidden></div>
+</aside>
+<div id="drop" hidden>松开以打开 GLB 模型</div>
+</main>
+<dialog id="dialog"><div class="row"><h2>操作帮助</h2><button class="square" id="close" title="关闭" data-i="x"></button></div>
+<p>拖入本地 .glb 文件，或点击「打开文件」。模型只在此设备上读取，不会上传。</p>
+<p>按住左键旋转，右键平移，滚轮缩放。双击模型可重新居中。点击坐标轴可切换视角。</p>
+<p>F 适应窗口　 R 重置视角　 空格 自动旋转</p>
+<form method="dialog" class="flex"><button id="example">重新打开示例</button><button class="primary">知道了</button></form></dialog>
+<script>
+/*BUNDLE*/
+</script>
+</body></html>
