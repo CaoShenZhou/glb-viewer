@@ -178,22 +178,45 @@ function wireIndices(q){
  return out
 }
 const state={mode:0,bg:[0,0,0],gradient:true,grid:true,shadow:true,spin:false,studio:0,power:1}
-let scene,az=0,alt=0,dist=2.4,pan=[0,0,0],basis,dirty=true
+let models=[],scene,actualSize=false
+let az=0,alt=0,dist=2.4,pan=[0,0,0],basis,dirty=true
 const fov=.32
 function camera(){
  const x=[Math.cos(az),0,-Math.sin(az)],z=[Math.sin(az)*Math.cos(alt),Math.sin(alt),Math.cos(az)*Math.cos(alt)]
  basis=[...x,...cross(z,x),...z]
  return z.map((v,i)=>v*dist+pan[i])
 }
-function render(animated=false){
+function displayBox(model){
+ if(!actualSize||models.length!==2)return model.box
+ return {...model.box,size:Math.max(models[0].box.size,models[1].box.size)}
+}
+function resizeBuffer(w,h){
+ if(canvas.width!==w)canvas.width=w
+ if(canvas.height!==h)canvas.height=h
+}
+function render(){
  const scale=Math.min(2,devicePixelRatio||1)
- let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale))
- drawScene(w,h,camera(),basis,state,scene.box,fov,animated)
+ const w=Math.max(models.length,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale))
+ resizeBuffer(w,h)
+ const eye=camera()
+ // Both panes share one WebGL context and camera. Clear depth only inside each pane.
+ if(models.length===2)gl.enable(gl.SCISSOR_TEST)
+ try{
+  models.forEach((model,i)=>{
+   const x=Math.floor(w*i/models.length),width=Math.floor(w*(i+1)/models.length)-x
+   if(models.length===2)gl.scissor(x,0,width,h)
+   paint(model,x,width,h,eye,basis,state,displayBox(model),fov)
+  })
+ }finally{gl.disable(gl.SCISSOR_TEST)}
  drawAxes();dirty=false
 }
-function drawScene(w,h,eye,basis,state,box,fov,animated=false){
- if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- gl.viewport(0,0,w,h)
+// Subject export always fills the entire buffer with just the selected model.
+function drawScene(w,h,eye,basis,state,box,fov){
+ resizeBuffer(w,h)
+ paint(scene,0,w,h,eye,basis,state,box,fov)
+}
+function paint(scene,x,w,h,eye,basis,state,box,fov){
+ gl.viewport(x,0,w,h)
  const {size,center,dim}=box
  function start({p,u}){
  gl.useProgram(p);gl.uniform3fv(u.eye,eye);gl.uniformMatrix3fv(u.basis,false,basis);gl.uniform1f(u.fov,fov);gl.uniform1f(u.aspect,w/h);return u
@@ -211,7 +234,7 @@ function drawScene(w,h,eye,basis,state,box,fov,animated=false){
  for(let q of scene.parts){
  let {mat,mr}=q
  gl.bindVertexArray(q.vao)
- if(animated&&q.src)for(let i=0;i<2;i++){gl.bindBuffer(gl.ARRAY_BUFFER,q.attrs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,0,i?q.n:q.p)}
+ if(scene.syncMesh&&q.src)for(let i=0;i<2;i++){gl.bindBuffer(gl.ARRAY_BUFFER,q.attrs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,0,i?q.n:q.p)}
  let blend=mat.alphaMode==='BLEND'&&state.mode===0
  if(blend){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
  gl.uniformMatrix4fv(u.model,false,q.m)
@@ -230,4 +253,5 @@ function drawScene(w,h,eye,basis,state,box,fov,animated=false){
  gl.drawElements(wire?gl.LINES:q.mode,wire?q.lineCount:q.idx.length,gl.UNSIGNED_INT,0)
  }
  gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND)
+ scene.syncMesh=false
 }

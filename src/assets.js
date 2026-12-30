@@ -144,7 +144,6 @@ function subjectStudio(){
  el('makeAsset').onclick=()=>{
   if(!scene||!el('busy').hidden)return
   pose=bounds(scene.parts)
-  if(syncMesh){render(true);syncMesh=false}
   slider.value=0;selected=0;scrub.value=0
   baseName=scene.name.replace(/\.glb$/i,'').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)||'主体'
   el('assetFrame').prepend(canvas)

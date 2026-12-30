@@ -1,5 +1,8 @@
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],el=id=>document.getElementById(id)
 const icons={
+compare:'M3 4h18v16H3z M12 4v16 M6 12h3m6 0h3',
+swap:'M3 8h17l-4-4 M21 16H4l4 4',
+scale:'M3 6h18v12H3z M7 6v5m5-5v3m5-3v5',
 subject:'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 18a5 5 0 0 1 10 0',
 film:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
 download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',

@@ -139,6 +139,50 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
  body:not(.empty) .brand{font-size:0;gap:0}#makeAsset{padding:0 9px}header{padding:0 8px}
 }
 @media(max-width:355px){#makeAsset svg,#open svg{display:none}}
+#compare,#leavePair,#realSize{height:38px;padding:0 12px;border:1px solid #42434e;color:#e0dfe9}
+#compare:hover,#leavePair:hover,#realSize:hover{background:#30313b}
+#realSize[aria-pressed=true]{background:#352f51;color:#c8beff;border-color:#9481ff}
+#pairBar,#leavePair,#realSize,.paired #open,.paired #compare,.paired .filename,.paired header .div{display:none}
+.paired #leavePair,.paired #realSize{display:flex}
+.paired #stage{--bar:48px}
+.paired #stage #toast{z-index:6}
+.paired footer:before{content:"视角联动";color:#c2b7ff}
+.paired #stage.light footer:before{color:#4a3e91}
+@media(max-width:620px){.paired footer:before{display:none}}
+.paired #stage>canvas{position:absolute;inset:var(--bar) 0 0;height:calc(100% - var(--bar))}
+.paired #pairBar{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:center;gap:8px;height:var(--bar);border-bottom:1px solid var(--line);background:#1b1c22;padding:0 12px;font-size:13px}
+.paired #stage:before{content:'';position:absolute;top:var(--bar);bottom:0;left:50%;width:1px;background:#999ca580;pointer-events:none;z-index:1}
+.paired #stage>:is(nav,#clips,#exit,#views,#axes,footer){z-index:2}
+.paired #views,.paired #axes,.paired #exit{margin-top:var(--bar)}
+.paneLabel{gap:4px;min-width:0}
+.paneLabel>button:first-child{flex:1;min-width:0;justify-content:start;padding:5px 7px;color:#b9bbca}
+.paneLabel span{overflow:hidden;text-overflow:ellipsis}
+.paneLabel b{display:grid;place-items:center;width:23px;height:23px;flex:none;border-radius:6px;background:#373842;font:600 13px system-ui}
+.paneLabel [aria-pressed=true]{background:#8773ff1f;color:white}
+.paneLabel [aria-pressed=true] b{background:#7963ea;color:#fff}
+.paneLabel .square svg{width:17px}
+#swap{color:#b8adff}
+#drop[data-side="0"]{right:50%}#drop[data-side="1"]{left:50%}
+@media(max-width:720px){
+ header{gap:6px;padding:0 10px}#compare,#realSize,#leavePair{padding:0 9px}
+ header button{font-size:13px;gap:5px}
+ #compare svg,#realSize svg,#leavePair svg{display:none}
+ .paired #pairBar{gap:2px;padding:0 4px;font-size:12px}
+ .paneLabel{gap:0}.paneLabel>button:first-child{gap:5px;padding:5px}
+ .paired #views{top:10px;left:10px}
+ .paired #axes{top:3px;right:6px;width:64px;height:64px}
+ .paired #exit{top:auto;bottom:103px}
+ .paired #drop{font-size:14px;margin:6px}
+}
+@media(max-width:520px){
+ header .brand{font-size:0;gap:0}
+ #open svg,#makeAsset svg{display:none}
+ header .primary,#makeAsset,#compare,#realSize,#leavePair{padding:0 7px}
+}
+@media(max-width:365px){
+ header .brand{display:none}
+ header{padding:0 5px;gap:4px}
+}
 </style>
 </head>
 <body class="empty">
@@ -147,12 +191,20 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <i class="div"></i><div class="filename flex"><i data-i="file"></i><span id="name">Rover.glb</span><span id="sample">示例</span></div>
 <div class="spacer"></div>
 <button class="square" id="help" title="操作帮助" data-i="help"></button>
+<button id="compare" data-i="compare" title="同时选择两个 GLB 文件">左右对比</button>
+<button id="realSize" data-i="scale" aria-pressed="false" title="按 GLB 文件中的实际尺寸比例显示">实际比例</button>
+<button id="leavePair" data-i="x" title="保留选中的模型，退出左右对比">退出对比</button>
 <button id="makeAsset" title="导出 AI 视频角色参考图或转台视频" data-i="subject">AI 主体</button>
-<button class="primary" id="open" data-i="folder">打开文件</button><input hidden type="file" accept=".glb,model/gltf-binary" id="file">
+<button class="primary" id="open" data-i="folder">打开文件</button><input hidden multiple type="file" accept=".glb,model/gltf-binary" id="file">
 <button class="square" id="small" title="显示设置" data-i="settings"></button>
 </header>
 <main>
 <div id="stage">
+<div id="pairBar" aria-label="左右模型">
+<div class="paneLabel flex"><button id="selectA" aria-pressed="true"><b>A</b><span id="nameA"></span></button><button class="square" id="replaceA" data-i="folder" title="替换左侧模型" aria-label="替换左侧模型"></button></div>
+<button id="swap" class="square" data-i="swap" aria-label="交换左右模型" title="交换左右模型"></button>
+<div class="paneLabel flex"><button id="selectB" aria-pressed="false"><b>B</b><span id="nameB"></span></button><button class="square" id="replaceB" data-i="folder" title="替换右侧模型" aria-label="替换右侧模型"></button></div>
+</div>
 <canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><div id="welcome">
 <svg viewBox="0 0 300 212" fill="none" aria-hidden="true">
 <defs>
@@ -178,7 +230,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <path d="M43 101h-10m5-5v10m209-72h10m-5-5v10m6 87h8m-4-4v8M95 17h8m-4-4v8" stroke="#c4b7ff" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
 <h1>拖放 GLB 文件到这里</h1>
-<p>模型仅在本地预览，文件不会上传</p>
+<p>拖入两个文件可左右对比，模型不会上传</p>
 <div class="flex"><button id="choose" class="primary" data-i="folder">选择文件</button><button id="demo" data-i="cube">查看示例</button></div>
 </div>
 
@@ -219,6 +271,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 </main>
 <dialog id="dialog"><div class="row"><h2>操作帮助</h2><button class="square" id="close" title="关闭" data-i="x"></button></div>
 <p>拖入本地 .glb 文件，或点击「打开文件」。模型只在此设备上读取，不会上传。</p>
+<p>同时选取两个 GLB，或点击「左右对比」添加第二个模型。两侧视角联动，点击 A 或 B 选择要查看信息、导出 AI 主体或退出对比后保留的模型。</p>
 <p>按住左键旋转，右键平移，滚轮缩放。双击模型可重新居中。点击坐标轴可切换视角。</p>
 <p>F 适应窗口　 R 重置视角　 空格 自动旋转</p>
 <form method="dialog" class="flex"><button id="example">重新打开示例</button><button class="primary">知道了</button></form></dialog>
@@ -288,6 +341,9 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],el=id=>document.getElementById(id)
 const icons={
+compare:'M3 4h18v16H3z M12 4v16 M6 12h3m6 0h3',
+swap:'M3 8h17l-4-4 M21 16H4l4 4',
+scale:'M3 6h18v12H3z M7 6v5m5-5v3m5-3v5',
 subject:'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 18a5 5 0 0 1 10 0',
 film:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
 download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -766,22 +822,45 @@ function wireIndices(q){
  return out
 }
 const state={mode:0,bg:[0,0,0],gradient:true,grid:true,shadow:true,spin:false,studio:0,power:1}
-let scene,az=0,alt=0,dist=2.4,pan=[0,0,0],basis,dirty=true
+let models=[],scene,actualSize=false
+let az=0,alt=0,dist=2.4,pan=[0,0,0],basis,dirty=true
 const fov=.32
 function camera(){
  const x=[Math.cos(az),0,-Math.sin(az)],z=[Math.sin(az)*Math.cos(alt),Math.sin(alt),Math.cos(az)*Math.cos(alt)]
  basis=[...x,...cross(z,x),...z]
  return z.map((v,i)=>v*dist+pan[i])
 }
-function render(animated=false){
+function displayBox(model){
+ if(!actualSize||models.length!==2)return model.box
+ return {...model.box,size:Math.max(models[0].box.size,models[1].box.size)}
+}
+function resizeBuffer(w,h){
+ if(canvas.width!==w)canvas.width=w
+ if(canvas.height!==h)canvas.height=h
+}
+function render(){
  const scale=Math.min(2,devicePixelRatio||1)
- let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale))
- drawScene(w,h,camera(),basis,state,scene.box,fov,animated)
+ const w=Math.max(models.length,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale))
+ resizeBuffer(w,h)
+ const eye=camera()
+ // Both panes share one WebGL context and camera. Clear depth only inside each pane.
+ if(models.length===2)gl.enable(gl.SCISSOR_TEST)
+ try{
+  models.forEach((model,i)=>{
+   const x=Math.floor(w*i/models.length),width=Math.floor(w*(i+1)/models.length)-x
+   if(models.length===2)gl.scissor(x,0,width,h)
+   paint(model,x,width,h,eye,basis,state,displayBox(model),fov)
+  })
+ }finally{gl.disable(gl.SCISSOR_TEST)}
  drawAxes();dirty=false
 }
-function drawScene(w,h,eye,basis,state,box,fov,animated=false){
- if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- gl.viewport(0,0,w,h)
+// Subject export always fills the entire buffer with just the selected model.
+function drawScene(w,h,eye,basis,state,box,fov){
+ resizeBuffer(w,h)
+ paint(scene,0,w,h,eye,basis,state,box,fov)
+}
+function paint(scene,x,w,h,eye,basis,state,box,fov){
+ gl.viewport(x,0,w,h)
  const {size,center,dim}=box
  function start({p,u}){
  gl.useProgram(p);gl.uniform3fv(u.eye,eye);gl.uniformMatrix3fv(u.basis,false,basis);gl.uniform1f(u.fov,fov);gl.uniform1f(u.aspect,w/h);return u
@@ -799,7 +878,7 @@ function drawScene(w,h,eye,basis,state,box,fov,animated=false){
  for(let q of scene.parts){
  let {mat,mr}=q
  gl.bindVertexArray(q.vao)
- if(animated&&q.src)for(let i=0;i<2;i++){gl.bindBuffer(gl.ARRAY_BUFFER,q.attrs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,0,i?q.n:q.p)}
+ if(scene.syncMesh&&q.src)for(let i=0;i<2;i++){gl.bindBuffer(gl.ARRAY_BUFFER,q.attrs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,0,i?q.n:q.p)}
  let blend=mat.alphaMode==='BLEND'&&state.mode===0
  if(blend){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
  gl.uniformMatrix4fv(u.model,false,q.m)
@@ -818,26 +897,32 @@ function drawScene(w,h,eye,basis,state,box,fov,animated=false){
  gl.drawElements(wire?gl.LINES:q.mode,wire?q.lineCount:q.idx.length,gl.UNSIGNED_INT,0)
  }
  gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND)
+ scene.syncMesh=false
 }
 
-let timer,playing=false,time=0,loading=0,syncMesh=false
+let timer
 const stage=el('stage'),view=el('view'),clip=el('clip')
 function toast(s){clearTimeout(timer);el('toast').textContent=s;el('toast').hidden=false;timer=setTimeout(()=>el('toast').hidden=true,3500)}
 function fit(){
  if(!scene)return
  pan=[0,0,0];camera()
- const {size,dim}=scene.box,ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+ const ratio=Math.max(1,Math.floor(canvas.clientWidth/models.length))/Math.max(1,canvas.clientHeight)
+ const fill=models.some(o=>o.clips.length)?.64:.74
  dist=.2
- for(let i=0;i<8;i++){
- const q=dim.map((v,j)=>v*((i&(1<<j))?1:-1)*.5/size),x=Math.abs(dot(q,basis.slice(0,3))),y=Math.abs(dot(q,basis.slice(3,6)))
- dist=Math.max(dist,dot(q,basis.slice(6))+Math.max(x/ratio/.83,y/(scene.clips.length?.64:.74))/fov)
+ for(const model of models){
+  const {size,dim}=displayBox(model)
+  for(let i=0;i<8;i++){
+   const q=dim.map((v,j)=>v*((i&(1<<j))?1:-1)*.5/size)
+   const x=Math.abs(dot(q,basis.slice(0,3))),y=Math.abs(dot(q,basis.slice(3,6)))
+   dist=Math.max(dist,dot(q,basis.slice(6))+Math.max(x/ratio/.83,y/fill)/fov)
+  }
  }
  dirty=true
 }
 const directions=[[0,.13],[0,0],[Math.PI,0],[-Math.PI/2,0],[Math.PI/2,0],[0,Math.PI/2],[0,-Math.PI/2]]
 function setView(i){
  view.selectedIndex=i;[az,alt]=directions[i]
- if(i===0&&scene?.example){az=.52;alt=.18}
+ if(i===0&&models.length===1&&scene?.example){az=.52;alt=.18}
  if(i!==0)setSwitch('spin',false)
  fit();dirty=true
 }
@@ -861,33 +946,12 @@ function info(){
  el('info').lastChild.append(div)
  }
 }
-function play(v){playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
-el('play').onclick=()=>play(!playing)
-clip.onchange=()=>{time=0;scene.update(scene.clips[clip.selectedIndex],0);syncMesh=true;dirty=true}
-async function loadFile(file){
- if(el('assets').open)return
- if(file&&!/\.glb$/i.test(file.name))return toast('请选择 .glb 格式的模型文件')
- const ticket=++loading;el('busy').hidden=false;el('toast').hidden=true
- try{
- await new Promise(r=>setTimeout(r,30))
- const data=file?await file.arrayBuffer():rover()
- const o=await prepare(readGLB(data))
- if(ticket!==loading){release(o);return}
- release(scene);scene=o;scene.example=!file;scene.name=file?.name||'Rover.glb'
- el('name').textContent=scene.name;el('name').title=scene.name;el('sample').hidden=!!file
- document.body.classList.remove('empty','panel')
- el('clips').hidden=!o.clips.length;clip.replaceChildren(...o.clips.map((a,i)=>new Option(a.name,i)));play(false);time=0
- setView(0);info();render()
- }catch(e){console.error(e);toast(e.constructor===Error?e.message:'无法解析该模型，请检查 GLB 文件是否完整')}
- finally{if(ticket===loading)el('busy').hidden=true}
+function play(v){scene.playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
+el('play').onclick=()=>play(!scene.playing)
+clip.onchange=()=>{
+ scene.time=0;scene.clipIndex=clip.selectedIndex
+ scene.update(scene.clips[scene.clipIndex],0);scene.syncMesh=true;dirty=true
 }
-const picker=()=>el('file').click()
-el('open').onclick=el('choose').onclick=picker
-el('file').onchange=e=>{let f=e.target.files[0];if(f)loadFile(f);e.target.value=''}
-el('example').onclick=el('demo').onclick=()=>loadFile(null)
-window.ondragover=e=>{e.preventDefault();el('drop').hidden=el('assets').open}
-window.ondragleave=e=>{if(!e.relatedTarget)el('drop').hidden=true}
-window.ondrop=e=>{e.preventDefault();el('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)loadFile(f)}
 el('help').onclick=()=>el('dialog').showModal();el('close').onclick=()=>el('dialog').close()
 el('small').onclick=()=>document.body.classList.toggle('panel')
 el('shade').onclick=()=>document.body.classList.remove('panel')
@@ -919,7 +983,7 @@ el('plus').onclick=()=>zoom(.8);el('minus').onclick=()=>zoom(1.25)
 el('home').onclick=()=>setView(0);el('fit').onclick=fit
 el('capture').onclick=()=>{
  render();const a=document.createElement('a')
- a.download=scene.name.replace(/\.glb$/i,'')+'.png'
+ a.download=models.map(o=>o.name.replace(/\.glb$/i,'')).join('-vs-')+'.png'
  canvas.toBlob(blob=>{if(!blob)return toast('截图失败');a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})
 }
 async function fullscreen(){
@@ -932,7 +996,7 @@ el('full').onclick=el('exit').onclick=fullscreen
 window.onkeydown=e=>{
  if(el('dialog').open||el('assets').open)return
  if(e.key==='Escape'){document.body.classList.remove('focus','panel');return}
- if((e.ctrlKey||e.metaKey)&&e.code==='KeyO'){e.preventDefault();picker();return}
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyO'){e.preventDefault();pickModels();return}
  if(!scene||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();el('spin').click()}
  if(e.code==='KeyR')setView(0)
@@ -942,7 +1006,11 @@ const pointers=new Map()
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onwheel=e=>{e.preventDefault();if(scene)zoom(Math.exp(Math.min(1,Math.max(-1,e.deltaY*(e.deltaMode?.04:.0013)))))}
 canvas.ondblclick=fit
-canvas.onpointerdown=e=>{if(scene){canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])}}
+canvas.onpointerdown=e=>{
+ if(!scene)return
+ if(models.length===2&&!pointers.size)selectModel(models[sideAt(e.clientX)])
+ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
+}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>pointers.delete(e.pointerId)
 canvas.onpointermove=e=>{
  const a=pointers.get(e.pointerId);if(!a||!scene)return
@@ -964,8 +1032,12 @@ function frame(now){
  const dt=Math.min(.1,(now-then)/1000);then=now
  if(el('assets').open){requestAnimationFrame(frame);return}
  if(state.spin&&scene&&!pointers.size){az+=dt*.48;view.selectedIndex=0;dirty=true}
- if(playing&&scene){let c=scene.clips[clip.selectedIndex];time=(time+dt)%(c.duration||1);scene.update(c,time);dirty=syncMesh=true}
- if(dirty){if(scene)render(syncMesh);else emptyView();syncMesh=false}
+ for(const model of models)if(model.playing){
+  const c=model.clips[model.clipIndex]
+  model.time=(model.time+dt)%(c.duration||1)
+  model.update(c,model.time);model.syncMesh=dirty=true
+ }
+ if(dirty){if(scene)render();else emptyView()}
  requestAnimationFrame(frame)
 }
 function emptyView(){
@@ -977,6 +1049,133 @@ function emptyView(){
  gl.uniform1i(u.flags,+state.grid+4*state.gradient);gl.drawArrays(gl.TRIANGLES,0,3);dirty=false
 }
 requestAnimationFrame(frame)
+
+// models is in screen order. scene is the active model for the sidebar and AI export.
+const fileInput=el('file'),drop=el('drop'),busy=el('busy')
+let targetSide=null,startingPair=false
+function selectModel(model,force=false){
+ if(!model||(!force&&scene===model))return
+ scene=model
+ el('name').textContent=scene.name;el('name').title=scene.name
+ el('sample').hidden=!scene.example
+ el('makeAsset').title='导出 AI 主体 · '+scene.name
+ el('leavePair').title='退出对比并保留 '+scene.name
+ if(models.length===2){
+  models.forEach((o,i)=>{
+   const id=i?'B':'A'
+   el('name'+id).textContent=o.name
+   el('select'+id).title='选中模型 '+id+' · '+o.name
+   el('select'+id).setAttribute('aria-pressed',o===scene)
+  })
+ }
+ el('clips').hidden=!scene.clips.length
+ clip.replaceChildren(...scene.clips.map((a,i)=>new Option(a.name,i)))
+ if(scene.clips.length)clip.selectedIndex=scene.clipIndex
+ play(scene.playing)
+ info()
+}
+function displayModels(next,active,resetView){
+ const paired=next.length===2
+ const previous=models
+ models=next
+ if(!paired)actualSize=false
+ document.body.classList.remove('empty','panel')
+ document.body.classList.toggle('paired',paired)
+ el('realSize').setAttribute('aria-pressed',actualSize)
+ el('compare').title='选择第二个 GLB 与当前模型对比'
+ el('capture').title=paired?'保存左右对比截图':'保存截图'
+ selectModel(active,true)
+ if(resetView)setView(0)
+ else fit()
+ for(const old of previous)if(!models.includes(old))release(old)
+ render()
+}
+function sideAt(x){
+ const bounds=stage.getBoundingClientRect()
+ return x<bounds.left+bounds.width/2?0:1
+}
+async function loadModels(files,side=null){
+ if(el('assets').open||!busy.hidden||!files.length)return
+ if(files.length>2)return toast('一次最多打开两个 GLB 文件')
+ if(files.some(f=>f&&!/\.glb$/i.test(f.name)))return toast('请选择 .glb 格式的模型文件')
+ const pending=[]
+ busy.hidden=false;el('toast').hidden=true
+ busy.textContent=files.length===2?'正在加载两个模型…':'正在加载模型…'
+ try{
+  await new Promise(r=>setTimeout(r,20))
+  for(const file of files){
+   const o=await prepare(readGLB(file?await file.arrayBuffer():rover()))
+   Object.assign(o,{example:!file,name:file?.name||'Rover.glb',time:0,clipIndex:0,playing:false})
+   pending.push(o)
+  }
+ }catch(e){
+  // Commit a pair only after both files have been decoded and uploaded to WebGL.
+  pending.forEach(release)
+  const name=files[pending.length]?.name||'模型'
+  toast(name+' 加载失败，'+(e.constructor===Error?e.message:'请检查 GLB 文件是否完整'))
+  return
+ }finally{busy.hidden=true}
+ const first=pending[0]
+ if(pending.length===2||!scene||!files[0]){
+  displayModels(pending,first,true)
+ }else if(side===1||models.length===2){
+  const next=models.slice()
+  next[side??models.indexOf(scene)]=first
+  displayModels(next,first,false)
+ }else displayModels([first],first,true)
+}
+function pickModels(side=null,compare=false){
+ if(!busy.hidden)return
+ startingPair=compare&&!scene
+ targetSide=side
+ fileInput.multiple=side===null
+ fileInput.click()
+}
+fileInput.onchange=async()=>{
+ const files=Array.from(fileInput.files)
+ fileInput.value=''
+ const remind=startingPair&&files.length===1
+ await loadModels(files,targetSide)
+ if(remind&&models.length===1)toast('已载入左侧模型，点击「左右对比」选择右侧模型')
+}
+el('open').onclick=el('choose').onclick=()=>pickModels()
+el('compare').onclick=()=>pickModels(scene?1:null,true)
+el('example').onclick=el('demo').onclick=()=>loadModels([null])
+for(const [i,id] of ['A','B'].entries()){
+ el('select'+id).onclick=()=>selectModel(models[i])
+ el('replace'+id).onclick=()=>pickModels(i)
+}
+el('swap').onclick=()=>{
+ if(!busy.hidden||models.length!==2)return
+ models.reverse();selectModel(scene,true);dirty=true
+}
+el('realSize').onclick=()=>{
+ actualSize=!actualSize
+ el('realSize').setAttribute('aria-pressed',actualSize);fit()
+}
+el('leavePair').onclick=()=>{
+ if(busy.hidden&&models.length===2)displayModels([scene],scene,false)
+}
+window.ondragover=e=>{
+ e.preventDefault()
+ if(el('assets').open||el('dialog').open||!busy.hidden)return
+ const count=e.dataTransfer.items?.length
+ drop.hidden=false
+ if(models.length===2&&count!==2){
+  const side=sideAt(e.clientX)
+  drop.dataset.side=side
+  drop.textContent=side?'替换右侧模型':'替换左侧模型'
+ }else{
+  delete drop.dataset.side
+  drop.textContent=count===2?'松开以左右对比两个模型':'松开以打开 GLB 模型'
+ }
+}
+window.ondragleave=e=>{if(!e.relatedTarget)drop.hidden=true}
+window.ondrop=e=>{
+ e.preventDefault();drop.hidden=true
+ if(el('dialog').open)return
+ return loadModels(Array.from(e.dataTransfer.files),models.length===2?sideAt(e.clientX):null)
+}
 
 // Store PNGs without recompressing them. All names are UTF-8, no ZIP64 needed.
 async function photoZip(files){
@@ -1226,7 +1425,6 @@ function subjectStudio(){
  el('makeAsset').onclick=()=>{
   if(!scene||!el('busy').hidden)return
   pose=bounds(scene.parts)
-  if(syncMesh){render(true);syncMesh=false}
   slider.value=0;selected=0;scrub.value=0
   baseName=scene.name.replace(/\.glb$/i,'').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)||'主体'
   el('assetFrame').prepend(canvas)

@@ -1,21 +1,26 @@
-let timer,playing=false,time=0,loading=0,syncMesh=false
+let timer
 const stage=el('stage'),view=el('view'),clip=el('clip')
 function toast(s){clearTimeout(timer);el('toast').textContent=s;el('toast').hidden=false;timer=setTimeout(()=>el('toast').hidden=true,3500)}
 function fit(){
  if(!scene)return
  pan=[0,0,0];camera()
- const {size,dim}=scene.box,ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+ const ratio=Math.max(1,Math.floor(canvas.clientWidth/models.length))/Math.max(1,canvas.clientHeight)
+ const fill=models.some(o=>o.clips.length)?.64:.74
  dist=.2
- for(let i=0;i<8;i++){
- const q=dim.map((v,j)=>v*((i&(1<<j))?1:-1)*.5/size),x=Math.abs(dot(q,basis.slice(0,3))),y=Math.abs(dot(q,basis.slice(3,6)))
- dist=Math.max(dist,dot(q,basis.slice(6))+Math.max(x/ratio/.83,y/(scene.clips.length?.64:.74))/fov)
+ for(const model of models){
+  const {size,dim}=displayBox(model)
+  for(let i=0;i<8;i++){
+   const q=dim.map((v,j)=>v*((i&(1<<j))?1:-1)*.5/size)
+   const x=Math.abs(dot(q,basis.slice(0,3))),y=Math.abs(dot(q,basis.slice(3,6)))
+   dist=Math.max(dist,dot(q,basis.slice(6))+Math.max(x/ratio/.83,y/fill)/fov)
+  }
  }
  dirty=true
 }
 const directions=[[0,.13],[0,0],[Math.PI,0],[-Math.PI/2,0],[Math.PI/2,0],[0,Math.PI/2],[0,-Math.PI/2]]
 function setView(i){
  view.selectedIndex=i;[az,alt]=directions[i]
- if(i===0&&scene?.example){az=.52;alt=.18}
+ if(i===0&&models.length===1&&scene?.example){az=.52;alt=.18}
  if(i!==0)setSwitch('spin',false)
  fit();dirty=true
 }
@@ -39,33 +44,12 @@ function info(){
  el('info').lastChild.append(div)
  }
 }
-function play(v){playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
-el('play').onclick=()=>play(!playing)
-clip.onchange=()=>{time=0;scene.update(scene.clips[clip.selectedIndex],0);syncMesh=true;dirty=true}
-async function loadFile(file){
- if(el('assets').open)return
- if(file&&!/\.glb$/i.test(file.name))return toast('请选择 .glb 格式的模型文件')
- const ticket=++loading;el('busy').hidden=false;el('toast').hidden=true
- try{
- await new Promise(r=>setTimeout(r,30))
- const data=file?await file.arrayBuffer():rover()
- const o=await prepare(readGLB(data))
- if(ticket!==loading){release(o);return}
- release(scene);scene=o;scene.example=!file;scene.name=file?.name||'Rover.glb'
- el('name').textContent=scene.name;el('name').title=scene.name;el('sample').hidden=!!file
- document.body.classList.remove('empty','panel')
- el('clips').hidden=!o.clips.length;clip.replaceChildren(...o.clips.map((a,i)=>new Option(a.name,i)));play(false);time=0
- setView(0);info();render()
- }catch(e){console.error(e);toast(e.constructor===Error?e.message:'无法解析该模型，请检查 GLB 文件是否完整')}
- finally{if(ticket===loading)el('busy').hidden=true}
+function play(v){scene.playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
+el('play').onclick=()=>play(!scene.playing)
+clip.onchange=()=>{
+ scene.time=0;scene.clipIndex=clip.selectedIndex
+ scene.update(scene.clips[scene.clipIndex],0);scene.syncMesh=true;dirty=true
 }
-const picker=()=>el('file').click()
-el('open').onclick=el('choose').onclick=picker
-el('file').onchange=e=>{let f=e.target.files[0];if(f)loadFile(f);e.target.value=''}
-el('example').onclick=el('demo').onclick=()=>loadFile(null)
-window.ondragover=e=>{e.preventDefault();el('drop').hidden=el('assets').open}
-window.ondragleave=e=>{if(!e.relatedTarget)el('drop').hidden=true}
-window.ondrop=e=>{e.preventDefault();el('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)loadFile(f)}
 el('help').onclick=()=>el('dialog').showModal();el('close').onclick=()=>el('dialog').close()
 el('small').onclick=()=>document.body.classList.toggle('panel')
 el('shade').onclick=()=>document.body.classList.remove('panel')
@@ -97,7 +81,7 @@ el('plus').onclick=()=>zoom(.8);el('minus').onclick=()=>zoom(1.25)
 el('home').onclick=()=>setView(0);el('fit').onclick=fit
 el('capture').onclick=()=>{
  render();const a=document.createElement('a')
- a.download=scene.name.replace(/\.glb$/i,'')+'.png'
+ a.download=models.map(o=>o.name.replace(/\.glb$/i,'')).join('-vs-')+'.png'
  canvas.toBlob(blob=>{if(!blob)return toast('截图失败');a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})
 }
 async function fullscreen(){
@@ -110,7 +94,7 @@ el('full').onclick=el('exit').onclick=fullscreen
 window.onkeydown=e=>{
  if(el('dialog').open||el('assets').open)return
  if(e.key==='Escape'){document.body.classList.remove('focus','panel');return}
- if((e.ctrlKey||e.metaKey)&&e.code==='KeyO'){e.preventDefault();picker();return}
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyO'){e.preventDefault();pickModels();return}
  if(!scene||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();el('spin').click()}
  if(e.code==='KeyR')setView(0)
@@ -120,7 +104,11 @@ const pointers=new Map()
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onwheel=e=>{e.preventDefault();if(scene)zoom(Math.exp(Math.min(1,Math.max(-1,e.deltaY*(e.deltaMode?.04:.0013)))))}
 canvas.ondblclick=fit
-canvas.onpointerdown=e=>{if(scene){canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])}}
+canvas.onpointerdown=e=>{
+ if(!scene)return
+ if(models.length===2&&!pointers.size)selectModel(models[sideAt(e.clientX)])
+ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
+}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>pointers.delete(e.pointerId)
 canvas.onpointermove=e=>{
  const a=pointers.get(e.pointerId);if(!a||!scene)return
@@ -142,8 +130,12 @@ function frame(now){
  const dt=Math.min(.1,(now-then)/1000);then=now
  if(el('assets').open){requestAnimationFrame(frame);return}
  if(state.spin&&scene&&!pointers.size){az+=dt*.48;view.selectedIndex=0;dirty=true}
- if(playing&&scene){let c=scene.clips[clip.selectedIndex];time=(time+dt)%(c.duration||1);scene.update(c,time);dirty=syncMesh=true}
- if(dirty){if(scene)render(syncMesh);else emptyView();syncMesh=false}
+ for(const model of models)if(model.playing){
+  const c=model.clips[model.clipIndex]
+  model.time=(model.time+dt)%(c.duration||1)
+  model.update(c,model.time);model.syncMesh=dirty=true
+ }
+ if(dirty){if(scene)render();else emptyView()}
  requestAnimationFrame(frame)
 }
 function emptyView(){
