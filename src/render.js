@@ -188,9 +188,13 @@ function camera(){
 function render(animated=false){
  const scale=Math.min(2,devicePixelRatio||1)
  let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale))
+ drawScene(w,h,camera(),basis,state,scene.box,fov,animated)
+ drawAxes();dirty=false
+}
+function drawScene(w,h,eye,basis,state,box,fov,animated=false){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  gl.viewport(0,0,w,h)
- const eye=camera(),{size,center,dim}=scene.box
+ const {size,center,dim}=box
  function start({p,u}){
  gl.useProgram(p);gl.uniform3fv(u.eye,eye);gl.uniformMatrix3fv(u.basis,false,basis);gl.uniform1f(u.fov,fov);gl.uniform1f(u.aspect,w/h);return u
  }
@@ -226,5 +230,4 @@ function render(animated=false){
  gl.drawElements(wire?gl.LINES:q.mode,wire?q.lineCount:q.idx.length,gl.UNSIGNED_INT,0)
  }
  gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND)
- drawAxes();dirty=false
 }

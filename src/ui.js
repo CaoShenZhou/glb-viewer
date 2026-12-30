@@ -43,6 +43,7 @@ function play(v){playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play'
 el('play').onclick=()=>play(!playing)
 clip.onchange=()=>{time=0;scene.update(scene.clips[clip.selectedIndex],0);syncMesh=true;dirty=true}
 async function loadFile(file){
+ if(el('assets').open)return
  if(file&&!/\.glb$/i.test(file.name))return toast('请选择 .glb 格式的模型文件')
  const ticket=++loading;el('busy').hidden=false;el('toast').hidden=true
  try{
@@ -62,7 +63,7 @@ const picker=()=>el('file').click()
 el('open').onclick=el('choose').onclick=picker
 el('file').onchange=e=>{let f=e.target.files[0];if(f)loadFile(f);e.target.value=''}
 el('example').onclick=el('demo').onclick=()=>loadFile(null)
-window.ondragover=e=>{e.preventDefault();el('drop').hidden=false}
+window.ondragover=e=>{e.preventDefault();el('drop').hidden=el('assets').open}
 window.ondragleave=e=>{if(!e.relatedTarget)el('drop').hidden=true}
 window.ondrop=e=>{e.preventDefault();el('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)loadFile(f)}
 el('help').onclick=()=>el('dialog').showModal();el('close').onclick=()=>el('dialog').close()
@@ -107,7 +108,7 @@ async function fullscreen(){
 document.onfullscreenchange=()=>{if(!document.fullscreenElement)document.body.classList.remove('focus');dirty=true}
 el('full').onclick=el('exit').onclick=fullscreen
 window.onkeydown=e=>{
- if(el('dialog').open)return
+ if(el('dialog').open||el('assets').open)return
  if(e.key==='Escape'){document.body.classList.remove('focus','panel');return}
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyO'){e.preventDefault();picker();return}
  if(!scene||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return
@@ -139,6 +140,7 @@ new ResizeObserver(()=>{dirty=true}).observe(canvas)
 let then=performance.now()
 function frame(now){
  const dt=Math.min(.1,(now-then)/1000);then=now
+ if(el('assets').open){requestAnimationFrame(frame);return}
  if(state.spin&&scene&&!pointers.size){az+=dt*.48;view.selectedIndex=0;dirty=true}
  if(playing&&scene){let c=scene.clips[clip.selectedIndex];time=(time+dt)%(c.duration||1);scene.update(c,time);dirty=syncMesh=true}
  if(dirty){if(scene)render(syncMesh);else emptyView();syncMesh=false}

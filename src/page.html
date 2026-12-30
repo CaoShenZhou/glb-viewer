@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:;">
 <title>GLB Viewer · 模型预览</title>
 <style>
 *{box-sizing:border-box} :root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;color-scheme:dark;--bg:#18191e;--panel:#1b1c22;--line:#303139;--muted:#a5a7b4;--accent:#8974ff;--text:#f5f5fa}
@@ -57,6 +57,65 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 #welcome div{gap:14px;pointer-events:auto}#welcome button{height:45px;padding:0 23px;font-size:15px;border-radius:9px}#demo{border:1px solid #ffffff30;background:#343640}#demo:hover{background:#424553}
 .empty footer{bottom:26px}.empty #help{display:flex}
 @media(max-height:520px){#welcome>svg{width:24vh}#welcome h1{font-size:21px}#welcome p{margin-bottom:14px}.empty footer{display:none}}
+.empty #makeAsset{display:none}
+#makeAsset{color:#c7bdff;border:1px solid #655895;background:#322c50;padding:0 14px;height:38px;font-weight:550}
+#makeAsset:hover{background:#44396e;color:white}
+#assets{padding:0;width:min(960px,96vw);max-height:94dvh;max-width:96vw;overflow:auto}
+.assetHead{padding:14px 18px 14px 24px;border-bottom:1px solid #383943}
+.assetHead h2{display:flex;align-items:center;color:#fafaff;gap:10px;font-size:18px}
+.assetHead h2 svg{color:#b6a7ff;width:22px;height:22px}
+.assetBody{display:grid;grid-template-columns:minmax(0,1fr) 334px;min-height:550px;height:clamp(550px,76vh,740px)}
+.proof{background:#14151a;display:flex;flex-direction:column;padding:22px;gap:18px;min-height:0}
+#assetFrame{position:relative;flex:1;min-height:0}
+#assetFrame>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#assetFrame canvas{cursor:default;pointer-events:none}
+#shots,#motion{justify-content:center;align-items:center;gap:12px}
+#shots{display:flex}
+#shots button{flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+#shots canvas{cursor:pointer;width:62px;height:62px;border-radius:7px;object-fit:contain;background:var(--paper)}
+#shots button[aria-pressed=true]{color:#c0b4ff}
+#shots button[aria-pressed=true] canvas{outline:2px solid #a08bff;outline-offset:2px}
+#motion{width:min(100%,350px);margin:auto;color:#c2c3cc}
+#turn{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+#assets input[type=range]{background:#474956;width:100%}
+.assetOptions{padding:22px;display:flex;flex-direction:column;gap:14px;border-left:1px solid #383943}
+#assetFields{margin:0;padding:0;border:0;min-width:0}
+.assetOptions label{display:block;font-size:13px;color:#d0d1db;margin:18px 0 9px}
+.assetOptions .select,.segments button,.outline{background:#282931;border:1px solid #41424e;border-radius:8px}
+.assetOptions select{padding:10px 29px 10px 11px;font-size:13px}
+.segments{display:flex;gap:7px}
+.segments button{flex:1;height:36px;color:#b8bac7;font-size:13px}
+.segments.kind button{height:41px;font-size:14px}
+.segments button[aria-pressed=true]{background:#352f51;color:#c8beff;border-color:#9481ff}
+.segments button:hover,.outline:hover{background:#393946}
+#paper i{width:13px;height:13px;border:1px solid #ffffff44;border-radius:50%}
+#paper{align-items:center}
+#paper .colorpick{display:grid;margin:0 3px;flex:none}
+#paper .colorpick.active,#paper .colorpick:focus-within{outline:2px solid #a18bff;outline-offset:2px}
+#paperHex{width:84px;padding:4px 7px;cursor:text;background:#17181d;border:1px solid #464753;border-radius:6px;font:13px ui-monospace,Menlo,monospace;text-transform:uppercase;text-align:center;user-select:text}
+#paperHex:focus{outline:1px solid #a18bff}
+.angle{margin:17px 0 6px}.angle label{margin:0}
+#align{color:#baacff;font-size:12px}
+#degrees{min-width:54px}
+.assetOptions p,#assetStatus{margin:12px 0 0;font-size:12px;color:#adafbe;line-height:1.65}
+.assetAction{margin-top:auto}
+#assetStatus{margin:0 0 10px;color:#c5c6d3}
+#assetStatus.error{color:#ffabae}
+#assetProgress{width:100%;display:block;height:6px;margin-bottom:12px;accent-color:#a18bff}
+.assetAction .flex{gap:8px}.assetAction button{height:40px}
+.outline{padding:0 14px}#exportAsset,#cancelAsset{flex:1}
+#assets button:disabled,#assetFields:disabled{opacity:.6;cursor:default}
+@media(max-width:720px){
+ #assets{max-height:96dvh}.assetHead{padding:8px 12px 8px 16px}
+ .assetBody{display:flex;flex-direction:column;height:auto;min-height:0}
+ .proof{padding:12px;gap:12px;height:clamp(265px,42dvh,440px)}
+ #shots canvas{width:48px;height:48px}.assetOptions{padding:16px;gap:12px;border:0}
+ .assetOptions label{margin:12px 0 6px}.angle label{margin:0}
+}
+@media(max-width:480px){
+ body:not(.empty) .brand{font-size:0;gap:0}#makeAsset{padding:0 9px}header{padding:0 8px}
+}
+@media(max-width:355px){#makeAsset svg,#open svg{display:none}}
 </style>
 </head>
 <body class="empty">
@@ -65,6 +124,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <i class="div"></i><div class="filename flex"><i data-i="file"></i><span id="name">Rover.glb</span><span id="sample">示例</span></div>
 <div class="spacer"></div>
 <button class="square" id="help" title="操作帮助" data-i="help"></button>
+<button id="makeAsset" title="导出 AI 视频角色参考图或转台视频" data-i="subject">AI 主体</button>
 <button class="primary" id="open" data-i="folder">打开文件</button><input hidden type="file" accept=".glb,model/gltf-binary" id="file">
 <button class="square" id="small" title="显示设置" data-i="settings"></button>
 </header>
@@ -139,6 +199,69 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <p>按住左键旋转，右键平移，滚轮缩放。双击模型可重新居中。点击坐标轴可切换视角。</p>
 <p>F 适应窗口　 R 重置视角　 空格 自动旋转</p>
 <form method="dialog" class="flex"><button id="example">重新打开示例</button><button class="primary">知道了</button></form></dialog>
+<dialog id="assets" aria-labelledby="assetTitle">
+<div class="row assetHead">
+<h2 id="assetTitle"><i data-i="subject"></i>AI 主体素材</h2>
+<button class="square" id="assetClose" title="关闭" aria-label="关闭" data-i="x"></button>
+</div>
+<div class="assetBody">
+<div class="proof">
+<div id="assetFrame"><video id="assetMovie" controls loop playsinline hidden></video></div>
+<div id="shots" aria-label="选择预览角度"></div>
+<div id="motion" class="flex" hidden>
+<button id="motionToggle" class="square" title="播放预览" data-i="play"></button>
+<input type="range" id="scrub" min="0" max="360" value="0" aria-label="预览环绕角度">
+<span id="turn">0°</span>
+</div>
+</div>
+<div class="assetOptions">
+<fieldset id="assetFields">
+<div class="segments kind" id="assetKind">
+<button data-i="camera" aria-pressed="true">照片</button><button data-i="film" aria-pressed="false">转台视频</button>
+</div>
+<div id="photoSettings">
+<label for="count">照片数量</label>
+<div class="select"><select id="count">
+<option value="4">4 张 · 正面、斜侧、侧面、背面</option>
+<option value="3">3 张 · 正面、斜侧、背面</option>
+<option value="2">2 张 · 正面、斜侧</option>
+</select></div>
+</div>
+<div hidden id="videoSettings">
+<label for="seconds">视频时长</label>
+<div class="select"><select id="seconds">
+<option value="3">3 秒</option><option value="4">4 秒</option><option value="5" selected>5 秒</option>
+<option value="6">6 秒</option><option value="7">7 秒</option><option value="8">8 秒</option>
+</select></div>
+</div>
+<label>画幅比例</label>
+<div class="segments" id="aspect">
+<button aria-pressed="true">3:4</button><button aria-pressed="false">9:16</button><button aria-pressed="false">1:1</button>
+</div>
+<div class="row angle"><label for="paperHex">纯色背景</label>
+<input id="paperHex" aria-label="背景色 HEX 色值" title="输入六位十六进制色值，例如 #00FF00" maxlength="7" spellcheck="false" value="#EBEDF0"></div>
+<div class="segments" id="paper">
+<button aria-pressed="true" data-bg="#ebedf0"><i></i>浅灰</button>
+<button aria-pressed="false" data-bg="#ffffff"><i></i>白色</button>
+<button aria-pressed="false" data-bg="#252730"><i></i>深灰</button>
+<label class="colorpick" id="paperPicker" title="自定义背景色" data-i="pipette"><input id="paperColor" type="color" aria-label="自定义主体背景色" value="#ebedf0"></label>
+</div>
+<div class="row angle"><label for="angle">正面方向</label><button id="align">重置为 0°</button></div>
+<div class="range"><input type="range" id="angle" min="-180" max="180" step="1" value="0"><output id="degrees" for="angle">0°</output></div>
+<p>拖动滑块，让角色正对镜头。自动居中取景，保留当前姿势和光照，隐藏网格与阴影。</p>
+</fieldset>
+<div class="assetAction">
+<div role="status" id="assetStatus"></div>
+<progress id="assetProgress" hidden></progress>
+<div class="flex">
+<button id="single" class="outline">保存单张</button>
+<button id="exportAsset" class="primary" data-i="download"><span id="exportText">打包下载</span></button>
+<button id="cancelAsset" class="outline" hidden>取消导出</button>
+</div>
+</div>
+</div>
+</div>
+</dialog>
 <script>
 /*BUNDLE*/
 </script>
