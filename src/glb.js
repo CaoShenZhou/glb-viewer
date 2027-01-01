@@ -93,9 +93,18 @@ function readGLB(data){
  let n=acc(A.NORMAL)||(mode===4?normals(p,idx):null)
  const part={id,p,idx,n,mode,uv:acc(A.TEXCOORD_0),uv1:acc(A.TEXCOORD_1),col:acc(A.COLOR_0),mat,mr,mesh:node.mesh}
  if(prim.targets?.length)part.morph={targets:prim.targets.map(t=>[acc(t.POSITION),acc(t.NORMAL)]),weights:node.weights||mesh.weights||[]}
- if(node.skin!=null&&A.WEIGHTS_0!=null){
+ if(node.skin!=null&&A.WEIGHTS_0!=null&&A.JOINTS_0!=null){
  const s=g.skins[node.skin],ib=acc(s.inverseBindMatrices)
- part.skin={bones:s.joints.map((id,i)=>[id,ib?ib.subarray(i*16,i*16+16):ident()]),weights:acc(A.WEIGHTS_0),joints:acc(A.JOINTS_0)}
+ const bones=s.joints.map((id,i)=>[id,ib?ib.subarray(i*16,i*16+16):ident()])
+ const influences=[]
+ if(ib&&ib.length!==bones.length*16)throw Error('蒙皮绑定矩阵数量不匹配')
+ for(let set=0;A['WEIGHTS_'+set]!=null;set++){
+  const weights=acc(A['WEIGHTS_'+set]),joints=acc(A['JOINTS_'+set])
+  if(!joints||weights.length!==p.length/3*4||joints.length!==weights.length)throw Error('蒙皮权重与顶点数量不匹配')
+  for(let j=0;j<weights.length;j++)if(weights[j]&&(!bones[joints[j]]||!Number.isFinite(weights[j])||weights[j]<0))throw Error('蒙皮关节或权重无效')
+  influences.push({weights,joints})
+ }
+ part.skin={bones,influences,...influences[0]}
  }
  if(part.skin||part.morph){part.src=p;part.sn=n;part.p=new Float32Array(p.length);part.n=new Float32Array(p.length)}
  parts.push(part)
@@ -104,6 +113,17 @@ function readGLB(data){
  for(let c of node.children||[])walk(c,id)
  }
  roots.forEach(i=>walk(i,-1))
+ const jointIds=new Set()
+ for(const part of parts)if(part.skin)for(const [id] of part.skin.bones){
+  if(!seen.has(id))throw Error('蒙皮引用了场景外的关节')
+  jointIds.add(id)
+ }
+ const joints=[],ancestor=new Map(),world={}
+ for(const {id,parent,base} of order){
+  const link=ancestor.get(parent)??-1
+  if(jointIds.has(id))joints.push({id,parent:link,name:base.name||'关节 '+id})
+  ancestor.set(id,jointIds.has(id)?id:link)
+ }
  const clips=(g.animations||[]).map((a,i)=>{
  let duration=0
  let tracks=a.channels.filter(c=>seen.has(c.target.node)).map(c=>{
@@ -115,18 +135,30 @@ function readGLB(data){
  hi=Math.min(hi,times.length-1)
  const dt=times[hi]-times[lo],f=!dt||s.interpolation==='STEP'?0:Math.max(0,(t-times[lo])/dt)
  const x=lo*stride+(cubic?k:0),y=hi*stride+(cubic?k:0),rot=c.target.path==='rotation'
- const sign=rot&&!cubic&&dot(values.subarray(x,x+k),values.subarray(y,y+k))<0?-1:1
- let arr=Array.from({length:k},(_,j)=>cubic?(1-3*f*f+2*f*f*f)*values[x+j]+(3-2*f)*f*f*values[y+j]+dt*f*(1-f)*((1-f)*values[x+k+j]-f*values[y-k+j]):values[x+j]*(1-f)+sign*values[y+j]*f)
+ // glTF LINEAR rotation follows the shorter great-circle arc.
+ const cosine=rot&&!cubic?dot(values.subarray(x,x+k),values.subarray(y,y+k)):1
+ let left=1-f,right=f
+ if(Math.abs(cosine)<.9995){
+  const angle=Math.acos(Math.abs(cosine)),den=Math.sin(angle)
+  left=Math.sin(left*angle)/den;right=Math.sin(right*angle)/den
+ }
+ if(cosine<0)right=-right
+ let arr=Array.from({length:k},(_,j)=>cubic?(1-3*f*f+2*f*f*f)*values[x+j]+(3-2*f)*f*f*values[y+j]+dt*f*(1-f)*((1-f)*values[x+k+j]-f*values[y-k+j]):values[x+j]*left+values[y+j]*right)
  pose[c.target.node][c.target.path]=rot?unit(arr):arr
  }
  })
  return {name:a.name||'动画 '+(i+1),duration,tracks}
  })
- function update(clip,t=0){
- let pose={},world={}
+ function update(clip,t=0,offsets,preview){
+ let pose={}
  for(let o of order)pose[o.id]={...o.base}
  if(clip)for(let track of clip.tracks)track(t,pose)
- for(let {id,parent} of order)world[id]=mul(world[parent]||ident(),trs(pose[id]))
+ for(let {id,parent} of order){
+  const offset=offsets?.get(id),local=trs(pose[id])
+  let m=mul(world[parent]||ident(),offset?mul(local,offset):local)
+  if(preview)m=preview(id,m,t)
+  world[id]=m
+ }
  for(let q of parts){
  q.m=world[q.id]
  if(!q.src)continue
@@ -136,14 +168,26 @@ function readGLB(data){
  if(w)for(let i=0;i<q.p.length;i++){if(p)q.p[i]+=p[i]*w;if(n)q.n[i]+=n[i]*w}
  })
  if(q.skin){
- const {bones,joints,weights}=q.skin,mats=bones.map(([id,ib])=>mul(world[id]||ident(),ib))
+ const {bones,influences}=q.skin,mats=bones.map(([id,ib])=>mul(world[id]||ident(),ib))
  q.m=ident()
  for(let i=0,j=0;i<q.p.length;i+=3,j+=4){
  const x=q.p[i],y=q.p[i+1],z=q.p[i+2],a=q.n[i],b=q.n[i+1],c=q.n[i+2]
- q.p.fill(0,i,i+3);q.n.fill(0,i,i+3)
- for(let k=j;k<j+4;k++)if(weights[k]){
- let m=mats[joints[k]],w=weights[k]
- for(let d=0;d<3;d++){q.p[i+d]+=w*(x*m[d]+y*m[d+4]+z*m[d+8]+m[d+12]);q.n[i+d]+=w*(a*m[d]+b*m[d+4]+c*m[d+8])}
+ let px=0,py=0,pz=0,nx=0,ny=0,nz=0,sum=0
+ for(let set=0;set<influences.length;set++){
+  const {weights,joints}=influences[set]
+  for(let k=j;k<j+4;k++)if(weights[k]){
+   const m=mats[joints[k]],w=weights[k]
+   px+=w*(x*m[0]+y*m[4]+z*m[8]+m[12]);py+=w*(x*m[1]+y*m[5]+z*m[9]+m[13]);pz+=w*(x*m[2]+y*m[6]+z*m[10]+m[14])
+   nx+=w*(a*m[0]+b*m[4]+c*m[8]);ny+=w*(a*m[1]+b*m[5]+c*m[9]);nz+=w*(a*m[2]+b*m[6]+c*m[10])
+   sum+=w
+  }
+ }
+ if(sum){
+  q.p[i]=px/sum;q.p[i+1]=py/sum;q.p[i+2]=pz/sum
+  q.n[i]=nx/sum;q.n[i+1]=ny/sum;q.n[i+2]=nz/sum
+ }else{
+  const m=world[q.id]
+  for(let d=0;d<3;d++){q.p[i+d]=x*m[d]+y*m[d+4]+z*m[d+8]+m[d+12];q.n[i+d]=a*m[d]+b*m[d+4]+c*m[d+8]}
  }
  }
  }
@@ -156,5 +200,5 @@ function readGLB(data){
  const b=block(img.bufferView)
  return new Blob([new Uint8Array(data,bin+(b.byteOffset||0),b.byteLength)],{type:img.mimeType})
  }
- return {parts,clips,update,texture,box:bounds(parts),g,bytes:data.byteLength}
+ return {parts,clips,joints,world,update,texture,box:bounds(parts),g,bytes:data.byteLength}
 }

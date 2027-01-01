@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],el=id=>document.getElementById(id)
 const icons={
+bones:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 8v7m-8-5 8 2 8-2m-13 11 5-6 5 6',
+prev:'M5 5v14M19 5 9 12l10 7z',next:'M19 5v14M5 5l10 7-10 7z',
 compare:'M3 4h18v16H3z M12 4v16 M6 12h3m6 0h3',
 swap:'M3 8h17l-4-4 M21 16H4l4 4',
 scale:'M3 6h18v12H3z M7 6v5m5-5v3m5-3v5',

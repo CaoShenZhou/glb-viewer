@@ -160,6 +160,48 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
  header .brand{display:none}
  header{padding:0 5px;gap:4px}
 }
+.tabs{padding-inline:12px;gap:8px}
+.tabs button{gap:5px;font-size:14px}
+.tabs button svg{width:16px}
+#rigOverlay{position:absolute;inset:0;pointer-events:none}
+#motionPanel section{padding:16px 18px}
+aside .tabs{position:sticky;top:0;z-index:1;background:var(--panel)}
+#motionPanel .row label{white-space:nowrap}
+#motionPanel .select select{display:block}
+#motionPanel .row .rigLink{min-width:0}
+#motionPanel input[type=range]{height:16px;background-size:100% 4px;background-repeat:no-repeat;background-position:center}
+#motionPanel #motionTime{height:18px}
+#motionPanel .rigAxis+.rigAxis{margin-top:7px}
+#motionPanel h3{margin:0}
+#motionPanel p{font-size:12px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+#motionPanel .row{gap:9px}
+#motionPanel .row+.row{margin-top:12px}
+#motionPanel button:disabled,#motionPanel input:disabled{opacity:.45;cursor:default}
+#motionPanel .select,#jointSearch{border:1px solid #3c3d49;background:#272830;border-radius:7px;min-width:0;font-size:13px}
+#motionPanel select{padding:8px 30px 8px 10px;text-overflow:ellipsis}
+#jointSearch{width:100%;padding:8px 10px;cursor:text;margin:10px 0 7px}
+#jointSearch:focus{outline:1px solid #9985ff}
+#jointList,#motionSource{width:100%;overflow:hidden}
+#motionPanel .select+.row,#transport>.select{margin-top:12px}
+#motionPanel .row .select{width:40%}
+#motionPanel .rigLink{color:#bcafff;padding:3px;font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;max-width:52%}
+#jointLabel{font-size:13px;overflow-wrap:anywhere;min-width:0;user-select:text}
+#jointParent{flex:none}
+#motionPanel .rigStats{display:flex;margin-top:14px;background:#24252d;border-radius:9px;padding:10px 0}
+.rigStats div{flex:1;text-align:center;color:var(--muted);font-size:12px}
+.rigStats div+div{border-left:1px solid #3b3c47}
+.rigStats strong{display:block;font:600 20px ui-monospace,monospace;color:#f0eefa;margin-bottom:3px}
+#motionPanel .rigTransport{margin:12px 0 17px;gap:8px}
+.rigTransport button{flex:1;height:34px}
+.rigTransport button:not(.primary){background:#2d2e38;flex:0 0 38px}
+.rigTransport button:not(.primary):hover{background:#434551}
+#motionPanel .range input{width:100%;min-width:0;--fill:50%}
+#timeCode{color:#c6c4d5;text-align:right;font:12px ui-monospace,monospace;margin:10px 0 12px}
+#poseCount,#poseCount+span{color:var(--muted);font-size:12px}
+#motionPanel .rigAxis label{font-weight:600;width:16px}
+#motionPanel output{min-width:53px}
+#motionTab.hasRig svg{color:#66dfd0}
+@media(max-width:355px){.tabs button svg{display:none}}
 </style>
 </head>
 <body class="empty">
@@ -182,7 +224,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <button id="swap" class="square" data-i="swap" aria-label="交换左右模型" title="交换左右模型"></button>
 <div class="paneLabel flex"><button id="selectB" aria-pressed="false"><b>B</b><span id="nameB"></span></button><button class="square" id="replaceB" data-i="folder" title="替换右侧模型" aria-label="替换右侧模型"></button></div>
 </div>
-<canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><div id="welcome">
+<canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><canvas id="rigOverlay" aria-hidden="true" hidden></canvas><div id="welcome">
 <svg viewBox="0 0 300 212" fill="none" aria-hidden="true">
 <defs>
 <radialGradient id="halo"><stop stop-color="#8465ff" stop-opacity=".52"/><stop offset="1" stop-color="#7051ff" stop-opacity="0"/></radialGradient>
@@ -225,7 +267,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 </div>
 <div id="shade"></div>
 <aside>
-<div class="tabs"><button aria-selected="true" data-i="settings" id="displayTab">显示设置</button><button aria-selected="false" data-i="info" id="infoTab">模型信息</button></div>
+<div class="tabs"><button aria-selected="true" data-i="settings" id="displayTab">显示设置</button><button aria-selected="false" data-i="bones" id="motionTab">骨骼</button><button aria-selected="false" data-i="info" id="infoTab">模型信息</button></div>
 <div id="settings">
 <section><h3>渲染模式</h3><div class="modes"><button data-i="material" aria-pressed="true">材质</button><button data-i="solid" aria-pressed="false">实体</button><button data-i="wire" aria-pressed="false">线框</button></div></section>
 <section><h3>背景颜色</h3><div class="colors flex">
@@ -243,12 +285,48 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 </section>
 <button class="reset" id="reset" data-i="reset">重置设置</button>
 </div><div id="info" hidden></div>
+<div id="motionPanel" hidden>
+<section>
+<div class="row"><h3 id="motionStatus"></h3><button class="switch" role="switch" id="showRig" aria-label="显示骨骼" title="显示骨骼" aria-checked="false"></button></div>
+<div class="rigStats"><div><strong id="jointTotal"></strong>关节</div><div><strong id="skinTotal"></strong>蒙皮部件</div><div><strong id="clipTotal"></strong>内置动作</div></div>
+<p id="noMotion"></p>
+</section>
+<section id="transport">
+<div class="row"><h3>动作预览</h3><button id="clearPose" class="rigLink">恢复初始姿势</button></div>
+<p id="clipHint"></p>
+<div class="select"><select id="motionSource" aria-label="选择动作"></select></div>
+<div class="row" id="sweepAxis"><label for="testAxis">试动轴</label><div class="select"><select id="testAxis"><option value="0">X 轴</option><option value="1">Y 轴</option><option value="2">Z 轴</option></select></div></div>
+<div class="flex rigTransport">
+<button id="prevFrame" title="后退 1/30 秒" aria-label="后退 1/30 秒" data-i="prev"></button>
+<button id="motionPlay" class="primary">播放</button>
+<button id="nextFrame" title="前进 1/30 秒" aria-label="前进 1/30 秒" data-i="next"></button>
+</div>
+<div class="range"><input id="motionTime" aria-label="动作进度（秒）" type="range" min="0" max="1" value="0" step="any"></div>
+<div id="timeCode"></div>
+<div class="row"><div class="select"><select aria-label="播放速度" id="motionSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+<span class="spacer"></span><span>循环</span><button class="switch" role="switch" id="motionLoop" aria-label="循环播放" aria-checked="true"></button></div>
+</section>
+<section id="jointControls">
+<div class="row"><h3>关节调姿</h3><button id="clearJoint" class="rigLink">重置此关节</button></div>
+<p>点击画面中的关节点，或按名称和编号查找。</p>
+<input type="search" id="jointSearch" aria-label="查找关节" placeholder="查找关节，如 Head" autocomplete="off">
+<div class="select"><select id="jointList" aria-label="选择关节"></select></div>
+<div class="row"><b id="jointLabel"></b><button class="rigLink" id="jointParent" title="选择父关节"></button></div>
+<div class="row"><span id="poseCount"></span><span>角度偏移</span></div>
+<div class="row rigAxis"><label style="color:#ff8f99" for="rotateX">X</label><div class="range"><input type="range" id="rotateX" min="-180" max="180" step="1" value="0" aria-label="绕局部 X 轴旋转"><output id="degreesX" for="rotateX">0°</output></div></div>
+<div class="row rigAxis"><label style="color:#67dfb2" for="rotateY">Y</label><div class="range"><input type="range" id="rotateY" min="-180" max="180" step="1" value="0" aria-label="绕局部 Y 轴旋转"><output id="degreesY" for="rotateY">0°</output></div></div>
+<div class="row rigAxis"><label style="color:#7db6ff" for="rotateZ">Z</label><div class="range"><input type="range" id="rotateZ" min="-180" max="180" step="1" value="0" aria-label="绕局部 Z 轴旋转"><output id="degreesZ" for="rotateZ">0°</output></div></div>
+<p>调姿时暂停播放。仅影响当前预览与取景，不改写 GLB 文件。</p>
+</section>
+</div>
+
 </aside>
 <div id="drop" hidden>松开以打开 GLB 模型</div>
 </main>
 <dialog id="dialog"><div class="row"><h2>操作帮助</h2><button class="square" id="close" title="关闭" data-i="x"></button></div>
 <p>拖入本地 .glb 文件，或点击「打开文件」。模型只在此设备上读取，不会上传。</p>
 <p>同时选取两个 GLB，或点击「左右对比」添加第二个模型。两侧视角联动，点击 A 或 B 选择要查看信息、导出 AI 主体或退出对比后保留的模型。</p>
+<p>在右侧「骨骼」查看关节和动画。点击关节点可以调姿。测试动作由工具生成，截图和 AI 主体导出会自动隐藏骨骼辅助线。</p>
 <p>按住左键旋转，右键平移，滚轮缩放。双击模型可重新居中。点击坐标轴可切换视角。</p>
 <p>F 适应窗口　 R 重置视角　 空格 自动旋转</p>
 <form method="dialog" class="flex"><button id="example">重新打开示例</button><button class="primary">知道了</button></form></dialog>

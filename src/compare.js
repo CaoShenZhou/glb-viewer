@@ -16,10 +16,7 @@ function selectModel(model,force=false){
    el('select'+id).setAttribute('aria-pressed',o===scene)
   })
  }
- el('clips').hidden=!scene.clips.length
- clip.replaceChildren(...scene.clips.map((a,i)=>new Option(a.name,i)))
- if(scene.clips.length)clip.selectedIndex=scene.clipIndex
- play(scene.playing)
+ syncMotion()
  info()
 }
 function displayModels(next,active,resetView){

@@ -13,11 +13,11 @@ class Element{
   this.classList={remove:noop,toggle:noop,contains:()=>false}
   this.style={setProperty:noop,getPropertyValue:()=>''}
  }
- getBoundingClientRect(){return {left:0,width:this.clientWidth}}
+ getBoundingClientRect(){return {left:0,top:0,width:this.clientWidth}}
  append(...children){this.children.push(...children);this.lastChild=children.at(-1)}
  prepend(child){this.children.unshift(child)}
  replaceChildren(...children){this.children=children}
- getContext(type){return type==='2d'?{drawImage:noop}:gpu}
+ getContext(type){return type==='2d'?new Proxy({},{get:()=>noop}):gpu}
  setAttribute(k,v){this[k]=String(v)}
  getAttribute(k){return this[k]}
  setPointerCapture(){}
@@ -48,6 +48,67 @@ async function test(){
  const file=name=>({name,arrayBuffer:async()=>sample.slice(0)})
  const bad={name:'bad.glb',arrayBuffer:async()=>new ArrayBuffer(8)}
  await loadModels([file('one.glb')])
+ // Verify both the CPU-skinned mesh and the interactive pose controls in the bundle.
+ {
+ const rig=scene
+ assert.equal(rig.joints.length,14)
+ assert.equal(rig.clips.length,2)
+ assert.ok(rig.motion.step)
+ const head=rig.joints.find(j=>j.name==='Head')
+ const mesh=rig.parts.find(p=>p.mat.name==='glass')
+ const initial=mesh.p.slice()
+ el('motionTab').click()
+ assert.equal(el('motionPanel').hidden,false)
+ assert.equal(el('showRig')['aria-checked'],'true')
+ render()
+ assert.equal(rig.motion.points.length,14)
+ assert.equal(el('jointTotal').textContent,14)
+ el('motionSpeed').onchange({target:{value:'2'}})
+ el('motionPlay').click();advanceMotion(rig,.3)
+ assert.equal(rig.time,.6)
+ assert.notDeepEqual(mesh.p,initial)
+ el('motionLoop').click();advanceMotion(rig,2)
+ assert.equal(rig.playing,false)
+ assert.equal(rig.time,rig.clips[0].duration)
+ el('clearPose').click()
+ assert.deepEqual(mesh.p,initial)
+ el('rotateY').oninput({target:{value:34}})
+ assert.notDeepEqual(mesh.p,initial)
+ el('clearJoint').click()
+ assert.deepEqual(mesh.p,initial)
+ const arm=rig.joints.find(j=>j.name==='LeftArm')
+ const pt=rig.motion.points.find(j=>j.id===arm.id)
+ pickJoint({clientX:pt.x,clientY:pt.y,button:0})
+ assert.equal(rig.motion.selected,arm.id)
+ selectMotion('sweep')
+ const m0=rig.world[arm.id].slice()
+ el('motionTime').oninput({target:{value:.5}})
+ assert.notDeepEqual(rig.world[arm.id],m0)
+ el('nextFrame').click()
+ assert.equal(rig.time,.5+1/30)
+ el('prevFrame').click()
+ assert.equal(rig.time,.5)
+ selectMotion('step')
+ const leg=rig.joints.find(j=>j.name==='LeftFoot')
+ const restY=rig.world[leg.id][13]
+ seekMotion(rig.motion.step.duration/4)
+ assert.ok(rig.world[leg.id][13]>restY)
+ el('clearPose').click()
+ assert.deepEqual(mesh.p,initial)
+ el('showRig').click()
+ assert.equal(rig.motion.visible,false)
+ const noRig=readGLB(sample)
+ noRig.joints=[];noRig.clips=[];noRig.parts.forEach(p=>delete p.skin)
+ noRig.time=0;noRig.name='static.glb'
+ selectModel(noRig)
+ assert.equal(el('noMotion').hidden,false)
+ assert.equal(el('jointControls').hidden,true)
+ assert.equal(el('transport').hidden,true)
+ assert.equal(el('clips').hidden,true)
+ selectModel(rig)
+ el('displayTab').click()
+ console.log('Rig overlay, picking, playback, posing, reset and static fallback passed')
+ }
  const left=scene
  el('compare').click()
  assert.equal(fileInput.multiple,false)

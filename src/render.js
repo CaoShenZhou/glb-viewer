@@ -208,7 +208,7 @@ function render(){
    paint(model,x,width,h,eye,basis,state,displayBox(model),fov)
   })
  }finally{gl.disable(gl.SCISSOR_TEST)}
- drawAxes();dirty=false
+ drawRig(eye);drawAxes();dirty=false
 }
 // Subject export always fills the entire buffer with just the selected model.
 function drawScene(w,h,eye,basis,state,box,fov){

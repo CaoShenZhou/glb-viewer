@@ -35,28 +35,26 @@ el('axes').onclick=e=>{let g=e.target.closest('g');if(g)setView(+g.dataset.v)}
 view.onchange=()=>setView(view.selectedIndex)
 function info(){
  const o=scene,g=o.g,n=v=>v.toLocaleString('en-US')
- let rows=[['文件名',o.name],['文件大小',(o.bytes/1048576).toFixed(2)+' MB'],['格式','GLB '+g.asset.version],['网格',n(g.meshes.length)],['顶点',n(o.parts.reduce((s,p)=>s+p.p.length/3,0))],['三角面',n(o.parts.reduce((s,p)=>s+(p.mode===4?Math.floor(p.idx.length/3):p.mode>4?p.idx.length-2:0),0))],['材质',g.materials?.length||0],['贴图',g.images?.length||0],['动画',o.clips.length],...o.box.dim.map((v,i)=>['XYZ'[i]+' 轴尺寸',+v.toPrecision(5)+' m'])]
+ let rows=[['文件名',o.name],['文件大小',(o.bytes/1048576).toFixed(2)+' MB'],['格式','GLB '+g.asset.version],['网格',n(g.meshes.length)],['顶点',n(o.parts.reduce((s,p)=>s+p.p.length/3,0))],['三角面',n(o.parts.reduce((s,p)=>s+(p.mode===4?Math.floor(p.idx.length/3):p.mode>4?p.idx.length-2:0),0))],['材质',g.materials?.length||0],['贴图',g.images?.length||0],['蒙皮关节',o.joints.length],['内置动画',o.clips.length],...o.box.dim.map((v,i)=>['XYZ'[i]+' 轴尺寸',+v.toPrecision(5)+' m'])]
  el('info').replaceChildren()
  for(let [i,row] of rows.entries()){
- if([0,3,9].includes(i))el('info').append(document.createElement('section'))
+ if([0,3,10].includes(i))el('info').append(document.createElement('section'))
  const div=document.createElement('div');div.className='row'
  row.forEach((v,i)=>{let e=document.createElement(i?'b':'span');e.textContent=v;div.append(e)})
  el('info').lastChild.append(div)
  }
 }
-function play(v){scene.playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
-el('play').onclick=()=>play(!scene.playing)
-clip.onchange=()=>{
- scene.time=0;scene.clipIndex=clip.selectedIndex
- scene.update(scene.clips[scene.clipIndex],0);scene.syncMesh=true;dirty=true
-}
 el('help').onclick=()=>el('dialog').showModal();el('close').onclick=()=>el('dialog').close()
 el('small').onclick=()=>document.body.classList.toggle('panel')
 el('shade').onclick=()=>document.body.classList.remove('panel')
-for(let tab of ['displayTab','infoTab'])el(tab).onclick=()=>{
- const a=tab==='displayTab'
- el('displayTab').setAttribute('aria-selected',a);el('infoTab').setAttribute('aria-selected',!a)
- el('settings').hidden=!a;el('info').hidden=a
+const sidebar={displayTab:'settings',motionTab:'motionPanel',infoTab:'info'}
+for(const tab of Object.keys(sidebar))el(tab).onclick=()=>{
+ for(const [key,panel] of Object.entries(sidebar)){
+  el(key).setAttribute('aria-selected',tab===key)
+  el(panel).hidden=tab!==key
+ }
+ if(el('motionPanel').parentElement)el('motionPanel').parentElement.scrollTop=0
+ if(tab==='motionTab'&&scene){syncMotion();dirty=true}
 }
 function setSwitch(id,val){state[id]=val;el(id).setAttribute('aria-checked',val);dirty=true}
 for(let e of all('.switch'))e.onclick=()=>setSwitch(e.id,!state[e.id])
@@ -107,6 +105,7 @@ canvas.ondblclick=fit
 canvas.onpointerdown=e=>{
  if(!scene)return
  if(models.length===2&&!pointers.size)selectModel(models[sideAt(e.clientX)])
+ if(!pointers.size)pickJoint(e)
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>pointers.delete(e.pointerId)
@@ -130,11 +129,7 @@ function frame(now){
  const dt=Math.min(.1,(now-then)/1000);then=now
  if(el('assets').open){requestAnimationFrame(frame);return}
  if(state.spin&&scene&&!pointers.size){az+=dt*.48;view.selectedIndex=0;dirty=true}
- for(const model of models)if(model.playing){
-  const c=model.clips[model.clipIndex]
-  model.time=(model.time+dt)%(c.duration||1)
-  model.update(c,model.time);model.syncMesh=dirty=true
- }
+ for(const model of models)if(model.playing)advanceMotion(model,dt)
  if(dirty){if(scene)render();else emptyView()}
  requestAnimationFrame(frame)
 }

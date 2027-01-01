@@ -7,9 +7,9 @@ function rover(){
  }
  const parts={},pi=Math.PI,{sin,cos}=Math
  const power=(x,n)=>Math.sign(x)*Math.abs(x)**n
- let group=ident()
+ let group=ident(),joint=0
  function shape(color,x,y,z,w,h,d,round=.52,rx=0,ry=0,rz=0,axis='y'){
- const obj=parts[color]??={p:[],n:[],idx:[]}
+ const obj=parts[color]??={p:[],n:[],idx:[],bones:[]}
  const rot=(a,b,c)=>{let X=a*cos(rz)-b*sin(rz),Y=a*sin(rz)+b*cos(rz),Z=Y*sin(rx)+c*cos(rx)
  return [X*cos(ry)+Z*sin(ry),Y*cos(rx)-c*sin(rx),-X*sin(ry)+Z*cos(ry)]}
  const vec=(a,b,c)=>axis==='z'?[a,-c,b]:axis==='x'?[b,-a,c]:[a,b,c]
@@ -25,6 +25,7 @@ function rover(){
  obj.p.push(group[k]*(pos[0]+x)+group[k+4]*(pos[1]+y)+group[k+8]*(pos[2]+z)+group[12+k])
  obj.n.push(group[k]*nor[0]+group[k+4]*nor[1]+group[k+8]*nor[2])
  }
+ obj.bones.push(joint,0,0,0)
  const a=o+i*(m+1)+j
  if(i<s&&j<m)obj.idx.push(a,a+m+1,a+1,a+1,a+m+1,a+m+2)
  }
@@ -46,16 +47,21 @@ function rover(){
  box('seal',0,1.71,.68,.66,.285,.05,.36)
  for(let i=0;i<4;i++)box(i<3?'led':'alloy',-.209+.14*i,1.71,.71,.084,.143,.018,.32,0,0,-.2)
  for(let s of [-1,1]){
+ const leg=s<0?2:8
+ joint=leg
  // legs
  let x=s*.465
  box('carbon',x,.73,0,.63,.7,.71,.55)
  box('pearl',x,.761,.01,.685,.41,.75,.45)
  box('seal',x,.511,.05,.707,.2,.8,.41)
  box('accent',x,.545,.058,.737,.14,.81,.39)
+ joint=leg+1
  box('carbon',x,.147,.15,.87,.275,1.149,.42)
  box('porcelain',x,.32,.164,.868,.447,1.156,.54)
  box('trim',x,.22,.73,.462,.083,.035,.38)
+ joint=leg
  disc('alloy',s*.834,.771,0,.08,.245,.245,'x')
+ joint=leg+3
  // shoulder, elbow, gloves
  box('seal',s*.829,1.898,0,.42,.54,.59,.55)
  box('accent',s*1.017,1.858,0,.548,.583,.756,.63,0,0,s*.21)
@@ -63,14 +69,18 @@ function rover(){
  disc('carbon',s*1.324,1.874,0,.05,.278,.278,'x')
  disc('alloy',s*1.35,1.874,0,.04,.138,.138,'x')
  box('carbon',s*1.09,1.505,.029,.491,.474,.564,.78)
+ joint=leg+4
  box('porcelain',s*1.157,1.237,.118,.568,.625,.69,.49,.21,0,s*.1)
  box('accent',s*1.188,1.049,.166,.568,.126,.68,.45,.21,0,s*.1)
  box('seal',s*1.19,.925,.21,.483,.177,.551,.47,.21)
+ joint=leg+5
  box('trim',s*1.174,.782,.249,.478,.366,.526,.58)
  for(let i=0;i<3;i++)box('carbon',s*1.207,.726,.097+i*.174,.466,.281,.16,.5)
  box('carbon',s*.994,.817,.442,.198,.278,.236,.68,.12)
+ joint=0
  disc('alloy',s*.515,1.56,.564,.078,.078,.045)
  }
+ joint=1
  // Helmet and face
  group=trs({translation:[0,3.007,0],rotation:[0,-.062,0,Math.sqrt(1-.062**2)]})
  box('pearl',0,.015,-.09,2.49,1.68,1.89,.635)
@@ -94,16 +104,45 @@ function rover(){
  box('accent',.903,1.336,-.119,.216,.216,.216,1)
  const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[]}],materials:[],bufferViews:[],accessors:[],buffers:[]}
  let offset=0,arrays=[]
- function put(a,idx=false){
+ function put(a,idx=false,type=idx?'SCALAR':'VEC3'){
  let i=arrays.length;arrays.push(a)
  json.bufferViews.push({buffer:0,byteOffset:offset,byteLength:a.byteLength})
- json.accessors.push({bufferView:i,count:idx?a.length:a.length/3,componentType:idx?5125:5126,type:idx?'SCALAR':'VEC3'})
+ json.accessors.push({bufferView:i,count:a.length/({SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[type]),componentType:idx?5125:a instanceof Uint8Array?5121:5126,type})
  offset+=a.byteLength;return i
  }
+ // Rigid weights keep the mechanical shell intact as each hinge rotates.
+ const pivots=[['Hips',-1,0,1.12,0],['Head',0,0,2.32,0]]
+ for(const side of [-1,1]){
+  const label=side<0?'Right':'Left',j=pivots.length
+  pivots.push([label+'UpLeg',0,side*.465,.97,0],[label+'Leg',j,side*.465,.51,.05],[label+'Foot',j+1,side*.465,.18,.15],
+   [label+'Arm',0,side*1.01,1.86,0],[label+'ForeArm',j+3,side*1.09,1.49,.03],[label+'Hand',j+4,side*1.19,.92,.21])
+ }
+ const inverse=[]
+ for(const [name,parent,x,y,z] of pivots){
+  const origin=parent<0?[0,0,0]:pivots[parent].slice(2)
+  const id=json.nodes.push({name,translation:vsub([x,y,z],origin),children:[]})-1
+  if(parent<0)json.scenes[0].nodes.push(id)
+  else json.nodes[parent+1].children.push(id)
+  inverse.push(...trs({translation:[-x,-y,-z]}))
+ }
+ json.nodes[0].skin=0
+ json.skins=[{joints:pivots.map((_,i)=>i+1),inverseBindMatrices:put(new Float32Array(inverse),false,'MAT4')}]
+ const times=put(new Float32Array([0,.6,1.2,1.8,2.4]),false,'SCALAR')
+ json.accessors[times].min=[0];json.accessors[times].max=[2.4]
+ function gesture(name,tracks){
+  const channels=[],samplers=[]
+  for(const [node,axis,angles] of tracks){
+   const keys=angles.flatMap(a=>{const q=[0,0,0,cos(a/2)];q[axis]=sin(a/2);return q})
+   channels.push({sampler:samplers.length,target:{node:node+1,path:'rotation'}})
+   samplers.push({input:times,output:put(new Float32Array(keys),false,'VEC4')})
+  }
+  return {name,channels,samplers}
+ }
+ json.animations=[gesture('左右观察',[[1,1,[0,.58,0,-.58,0]]]),gesture('抬臂示意',[[11,0,[0,-.75,-.75,-.75,0]],[12,0,[0,-1.08,-.84,-1.08,0]],[13,2,[0,.3,-.3,.3,0]]])]
  for(let [name,o] of Object.entries(parts)){
  let [hex,roughnessFactor,metallicFactor,emissiveFactor]=paint[name],baseColorFactor=[16,8,0].map(n=>(((hex>>n)&255)/255)**2.2).concat(1)
  let material=json.materials.push({name,pbrMetallicRoughness:{baseColorFactor,roughnessFactor,metallicFactor},emissiveFactor})-1
- json.meshes[0].primitives.push({attributes:{POSITION:put(new Float32Array(o.p)),NORMAL:put(new Float32Array(o.n))},indices:put(new Uint32Array(o.idx),true),material})
+ json.meshes[0].primitives.push({attributes:{JOINTS_0:put(new Uint8Array(o.bones),false,'VEC4'),WEIGHTS_0:put(new Float32Array(o.bones.map((_,i)=>i%4?0:1)),false,'VEC4'),POSITION:put(new Float32Array(o.p)),NORMAL:put(new Float32Array(o.n))},indices:put(new Uint32Array(o.idx),true),material})
  }
  json.buffers.push({byteLength:offset})
  let str=JSON.stringify(json),bytes=new TextEncoder().encode(str.padEnd(Math.ceil(str.length/4)*4)),ab=new ArrayBuffer(28+bytes.length+offset)

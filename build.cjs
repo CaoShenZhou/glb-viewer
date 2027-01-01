@@ -1,6 +1,6 @@
 const fs=require('fs')
 const read=f=>fs.readFileSync('src/'+f,'utf8')
-const code=['icons','glb','sample','render','ui','compare','formats','assets'].map(n=>read(n+'.js')).join('\n')
+const code=['icons','glb','sample','render','ui','motion','compare','formats','assets'].map(n=>read(n+'.js')).join('\n')
 new Function(code)
 const license=fs.readFileSync('LICENSE','utf8').trim()
 const html=read('page.html').replace('/*BUNDLE*/',()=>code)

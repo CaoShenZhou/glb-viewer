@@ -183,6 +183,48 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
  header .brand{display:none}
  header{padding:0 5px;gap:4px}
 }
+.tabs{padding-inline:12px;gap:8px}
+.tabs button{gap:5px;font-size:14px}
+.tabs button svg{width:16px}
+#rigOverlay{position:absolute;inset:0;pointer-events:none}
+#motionPanel section{padding:16px 18px}
+aside .tabs{position:sticky;top:0;z-index:1;background:var(--panel)}
+#motionPanel .row label{white-space:nowrap}
+#motionPanel .select select{display:block}
+#motionPanel .row .rigLink{min-width:0}
+#motionPanel input[type=range]{height:16px;background-size:100% 4px;background-repeat:no-repeat;background-position:center}
+#motionPanel #motionTime{height:18px}
+#motionPanel .rigAxis+.rigAxis{margin-top:7px}
+#motionPanel h3{margin:0}
+#motionPanel p{font-size:12px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+#motionPanel .row{gap:9px}
+#motionPanel .row+.row{margin-top:12px}
+#motionPanel button:disabled,#motionPanel input:disabled{opacity:.45;cursor:default}
+#motionPanel .select,#jointSearch{border:1px solid #3c3d49;background:#272830;border-radius:7px;min-width:0;font-size:13px}
+#motionPanel select{padding:8px 30px 8px 10px;text-overflow:ellipsis}
+#jointSearch{width:100%;padding:8px 10px;cursor:text;margin:10px 0 7px}
+#jointSearch:focus{outline:1px solid #9985ff}
+#jointList,#motionSource{width:100%;overflow:hidden}
+#motionPanel .select+.row,#transport>.select{margin-top:12px}
+#motionPanel .row .select{width:40%}
+#motionPanel .rigLink{color:#bcafff;padding:3px;font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;max-width:52%}
+#jointLabel{font-size:13px;overflow-wrap:anywhere;min-width:0;user-select:text}
+#jointParent{flex:none}
+#motionPanel .rigStats{display:flex;margin-top:14px;background:#24252d;border-radius:9px;padding:10px 0}
+.rigStats div{flex:1;text-align:center;color:var(--muted);font-size:12px}
+.rigStats div+div{border-left:1px solid #3b3c47}
+.rigStats strong{display:block;font:600 20px ui-monospace,monospace;color:#f0eefa;margin-bottom:3px}
+#motionPanel .rigTransport{margin:12px 0 17px;gap:8px}
+.rigTransport button{flex:1;height:34px}
+.rigTransport button:not(.primary){background:#2d2e38;flex:0 0 38px}
+.rigTransport button:not(.primary):hover{background:#434551}
+#motionPanel .range input{width:100%;min-width:0;--fill:50%}
+#timeCode{color:#c6c4d5;text-align:right;font:12px ui-monospace,monospace;margin:10px 0 12px}
+#poseCount,#poseCount+span{color:var(--muted);font-size:12px}
+#motionPanel .rigAxis label{font-weight:600;width:16px}
+#motionPanel output{min-width:53px}
+#motionTab.hasRig svg{color:#66dfd0}
+@media(max-width:355px){.tabs button svg{display:none}}
 </style>
 </head>
 <body class="empty">
@@ -205,7 +247,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <button id="swap" class="square" data-i="swap" aria-label="交换左右模型" title="交换左右模型"></button>
 <div class="paneLabel flex"><button id="selectB" aria-pressed="false"><b>B</b><span id="nameB"></span></button><button class="square" id="replaceB" data-i="folder" title="替换右侧模型" aria-label="替换右侧模型"></button></div>
 </div>
-<canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><div id="welcome">
+<canvas aria-label="三维模型预览区，可拖放 GLB 文件"></canvas><canvas id="rigOverlay" aria-hidden="true" hidden></canvas><div id="welcome">
 <svg viewBox="0 0 300 212" fill="none" aria-hidden="true">
 <defs>
 <radialGradient id="halo"><stop stop-color="#8465ff" stop-opacity=".52"/><stop offset="1" stop-color="#7051ff" stop-opacity="0"/></radialGradient>
@@ -248,7 +290,7 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 </div>
 <div id="shade"></div>
 <aside>
-<div class="tabs"><button aria-selected="true" data-i="settings" id="displayTab">显示设置</button><button aria-selected="false" data-i="info" id="infoTab">模型信息</button></div>
+<div class="tabs"><button aria-selected="true" data-i="settings" id="displayTab">显示设置</button><button aria-selected="false" data-i="bones" id="motionTab">骨骼</button><button aria-selected="false" data-i="info" id="infoTab">模型信息</button></div>
 <div id="settings">
 <section><h3>渲染模式</h3><div class="modes"><button data-i="material" aria-pressed="true">材质</button><button data-i="solid" aria-pressed="false">实体</button><button data-i="wire" aria-pressed="false">线框</button></div></section>
 <section><h3>背景颜色</h3><div class="colors flex">
@@ -266,12 +308,48 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 </section>
 <button class="reset" id="reset" data-i="reset">重置设置</button>
 </div><div id="info" hidden></div>
+<div id="motionPanel" hidden>
+<section>
+<div class="row"><h3 id="motionStatus"></h3><button class="switch" role="switch" id="showRig" aria-label="显示骨骼" title="显示骨骼" aria-checked="false"></button></div>
+<div class="rigStats"><div><strong id="jointTotal"></strong>关节</div><div><strong id="skinTotal"></strong>蒙皮部件</div><div><strong id="clipTotal"></strong>内置动作</div></div>
+<p id="noMotion"></p>
+</section>
+<section id="transport">
+<div class="row"><h3>动作预览</h3><button id="clearPose" class="rigLink">恢复初始姿势</button></div>
+<p id="clipHint"></p>
+<div class="select"><select id="motionSource" aria-label="选择动作"></select></div>
+<div class="row" id="sweepAxis"><label for="testAxis">试动轴</label><div class="select"><select id="testAxis"><option value="0">X 轴</option><option value="1">Y 轴</option><option value="2">Z 轴</option></select></div></div>
+<div class="flex rigTransport">
+<button id="prevFrame" title="后退 1/30 秒" aria-label="后退 1/30 秒" data-i="prev"></button>
+<button id="motionPlay" class="primary">播放</button>
+<button id="nextFrame" title="前进 1/30 秒" aria-label="前进 1/30 秒" data-i="next"></button>
+</div>
+<div class="range"><input id="motionTime" aria-label="动作进度（秒）" type="range" min="0" max="1" value="0" step="any"></div>
+<div id="timeCode"></div>
+<div class="row"><div class="select"><select aria-label="播放速度" id="motionSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+<span class="spacer"></span><span>循环</span><button class="switch" role="switch" id="motionLoop" aria-label="循环播放" aria-checked="true"></button></div>
+</section>
+<section id="jointControls">
+<div class="row"><h3>关节调姿</h3><button id="clearJoint" class="rigLink">重置此关节</button></div>
+<p>点击画面中的关节点，或按名称和编号查找。</p>
+<input type="search" id="jointSearch" aria-label="查找关节" placeholder="查找关节，如 Head" autocomplete="off">
+<div class="select"><select id="jointList" aria-label="选择关节"></select></div>
+<div class="row"><b id="jointLabel"></b><button class="rigLink" id="jointParent" title="选择父关节"></button></div>
+<div class="row"><span id="poseCount"></span><span>角度偏移</span></div>
+<div class="row rigAxis"><label style="color:#ff8f99" for="rotateX">X</label><div class="range"><input type="range" id="rotateX" min="-180" max="180" step="1" value="0" aria-label="绕局部 X 轴旋转"><output id="degreesX" for="rotateX">0°</output></div></div>
+<div class="row rigAxis"><label style="color:#67dfb2" for="rotateY">Y</label><div class="range"><input type="range" id="rotateY" min="-180" max="180" step="1" value="0" aria-label="绕局部 Y 轴旋转"><output id="degreesY" for="rotateY">0°</output></div></div>
+<div class="row rigAxis"><label style="color:#7db6ff" for="rotateZ">Z</label><div class="range"><input type="range" id="rotateZ" min="-180" max="180" step="1" value="0" aria-label="绕局部 Z 轴旋转"><output id="degreesZ" for="rotateZ">0°</output></div></div>
+<p>调姿时暂停播放。仅影响当前预览与取景，不改写 GLB 文件。</p>
+</section>
+</div>
+
 </aside>
 <div id="drop" hidden>松开以打开 GLB 模型</div>
 </main>
 <dialog id="dialog"><div class="row"><h2>操作帮助</h2><button class="square" id="close" title="关闭" data-i="x"></button></div>
 <p>拖入本地 .glb 文件，或点击「打开文件」。模型只在此设备上读取，不会上传。</p>
 <p>同时选取两个 GLB，或点击「左右对比」添加第二个模型。两侧视角联动，点击 A 或 B 选择要查看信息、导出 AI 主体或退出对比后保留的模型。</p>
+<p>在右侧「骨骼」查看关节和动画。点击关节点可以调姿。测试动作由工具生成，截图和 AI 主体导出会自动隐藏骨骼辅助线。</p>
 <p>按住左键旋转，右键平移，滚轮缩放。双击模型可重新居中。点击坐标轴可切换视角。</p>
 <p>F 适应窗口　 R 重置视角　 空格 自动旋转</p>
 <form method="dialog" class="flex"><button id="example">重新打开示例</button><button class="primary">知道了</button></form></dialog>
@@ -341,6 +419,8 @@ dialog{background:#202128;color:white;padding:24px;border:1px solid #42434e;bord
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],el=id=>document.getElementById(id)
 const icons={
+bones:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 8v7m-8-5 8 2 8-2m-13 11 5-6 5 6',
+prev:'M5 5v14M19 5 9 12l10 7z',next:'M19 5v14M5 5l10 7-10 7z',
 compare:'M3 4h18v16H3z M12 4v16 M6 12h3m6 0h3',
 swap:'M3 8h17l-4-4 M21 16H4l4 4',
 scale:'M3 6h18v12H3z M7 6v5m5-5v3m5-3v5',
@@ -460,9 +540,18 @@ function readGLB(data){
  let n=acc(A.NORMAL)||(mode===4?normals(p,idx):null)
  const part={id,p,idx,n,mode,uv:acc(A.TEXCOORD_0),uv1:acc(A.TEXCOORD_1),col:acc(A.COLOR_0),mat,mr,mesh:node.mesh}
  if(prim.targets?.length)part.morph={targets:prim.targets.map(t=>[acc(t.POSITION),acc(t.NORMAL)]),weights:node.weights||mesh.weights||[]}
- if(node.skin!=null&&A.WEIGHTS_0!=null){
+ if(node.skin!=null&&A.WEIGHTS_0!=null&&A.JOINTS_0!=null){
  const s=g.skins[node.skin],ib=acc(s.inverseBindMatrices)
- part.skin={bones:s.joints.map((id,i)=>[id,ib?ib.subarray(i*16,i*16+16):ident()]),weights:acc(A.WEIGHTS_0),joints:acc(A.JOINTS_0)}
+ const bones=s.joints.map((id,i)=>[id,ib?ib.subarray(i*16,i*16+16):ident()])
+ const influences=[]
+ if(ib&&ib.length!==bones.length*16)throw Error('蒙皮绑定矩阵数量不匹配')
+ for(let set=0;A['WEIGHTS_'+set]!=null;set++){
+  const weights=acc(A['WEIGHTS_'+set]),joints=acc(A['JOINTS_'+set])
+  if(!joints||weights.length!==p.length/3*4||joints.length!==weights.length)throw Error('蒙皮权重与顶点数量不匹配')
+  for(let j=0;j<weights.length;j++)if(weights[j]&&(!bones[joints[j]]||!Number.isFinite(weights[j])||weights[j]<0))throw Error('蒙皮关节或权重无效')
+  influences.push({weights,joints})
+ }
+ part.skin={bones,influences,...influences[0]}
  }
  if(part.skin||part.morph){part.src=p;part.sn=n;part.p=new Float32Array(p.length);part.n=new Float32Array(p.length)}
  parts.push(part)
@@ -471,6 +560,17 @@ function readGLB(data){
  for(let c of node.children||[])walk(c,id)
  }
  roots.forEach(i=>walk(i,-1))
+ const jointIds=new Set()
+ for(const part of parts)if(part.skin)for(const [id] of part.skin.bones){
+  if(!seen.has(id))throw Error('蒙皮引用了场景外的关节')
+  jointIds.add(id)
+ }
+ const joints=[],ancestor=new Map(),world={}
+ for(const {id,parent,base} of order){
+  const link=ancestor.get(parent)??-1
+  if(jointIds.has(id))joints.push({id,parent:link,name:base.name||'关节 '+id})
+  ancestor.set(id,jointIds.has(id)?id:link)
+ }
  const clips=(g.animations||[]).map((a,i)=>{
  let duration=0
  let tracks=a.channels.filter(c=>seen.has(c.target.node)).map(c=>{
@@ -482,18 +582,30 @@ function readGLB(data){
  hi=Math.min(hi,times.length-1)
  const dt=times[hi]-times[lo],f=!dt||s.interpolation==='STEP'?0:Math.max(0,(t-times[lo])/dt)
  const x=lo*stride+(cubic?k:0),y=hi*stride+(cubic?k:0),rot=c.target.path==='rotation'
- const sign=rot&&!cubic&&dot(values.subarray(x,x+k),values.subarray(y,y+k))<0?-1:1
- let arr=Array.from({length:k},(_,j)=>cubic?(1-3*f*f+2*f*f*f)*values[x+j]+(3-2*f)*f*f*values[y+j]+dt*f*(1-f)*((1-f)*values[x+k+j]-f*values[y-k+j]):values[x+j]*(1-f)+sign*values[y+j]*f)
+ // glTF LINEAR rotation follows the shorter great-circle arc.
+ const cosine=rot&&!cubic?dot(values.subarray(x,x+k),values.subarray(y,y+k)):1
+ let left=1-f,right=f
+ if(Math.abs(cosine)<.9995){
+  const angle=Math.acos(Math.abs(cosine)),den=Math.sin(angle)
+  left=Math.sin(left*angle)/den;right=Math.sin(right*angle)/den
+ }
+ if(cosine<0)right=-right
+ let arr=Array.from({length:k},(_,j)=>cubic?(1-3*f*f+2*f*f*f)*values[x+j]+(3-2*f)*f*f*values[y+j]+dt*f*(1-f)*((1-f)*values[x+k+j]-f*values[y-k+j]):values[x+j]*left+values[y+j]*right)
  pose[c.target.node][c.target.path]=rot?unit(arr):arr
  }
  })
  return {name:a.name||'动画 '+(i+1),duration,tracks}
  })
- function update(clip,t=0){
- let pose={},world={}
+ function update(clip,t=0,offsets,preview){
+ let pose={}
  for(let o of order)pose[o.id]={...o.base}
  if(clip)for(let track of clip.tracks)track(t,pose)
- for(let {id,parent} of order)world[id]=mul(world[parent]||ident(),trs(pose[id]))
+ for(let {id,parent} of order){
+  const offset=offsets?.get(id),local=trs(pose[id])
+  let m=mul(world[parent]||ident(),offset?mul(local,offset):local)
+  if(preview)m=preview(id,m,t)
+  world[id]=m
+ }
  for(let q of parts){
  q.m=world[q.id]
  if(!q.src)continue
@@ -503,14 +615,26 @@ function readGLB(data){
  if(w)for(let i=0;i<q.p.length;i++){if(p)q.p[i]+=p[i]*w;if(n)q.n[i]+=n[i]*w}
  })
  if(q.skin){
- const {bones,joints,weights}=q.skin,mats=bones.map(([id,ib])=>mul(world[id]||ident(),ib))
+ const {bones,influences}=q.skin,mats=bones.map(([id,ib])=>mul(world[id]||ident(),ib))
  q.m=ident()
  for(let i=0,j=0;i<q.p.length;i+=3,j+=4){
  const x=q.p[i],y=q.p[i+1],z=q.p[i+2],a=q.n[i],b=q.n[i+1],c=q.n[i+2]
- q.p.fill(0,i,i+3);q.n.fill(0,i,i+3)
- for(let k=j;k<j+4;k++)if(weights[k]){
- let m=mats[joints[k]],w=weights[k]
- for(let d=0;d<3;d++){q.p[i+d]+=w*(x*m[d]+y*m[d+4]+z*m[d+8]+m[d+12]);q.n[i+d]+=w*(a*m[d]+b*m[d+4]+c*m[d+8])}
+ let px=0,py=0,pz=0,nx=0,ny=0,nz=0,sum=0
+ for(let set=0;set<influences.length;set++){
+  const {weights,joints}=influences[set]
+  for(let k=j;k<j+4;k++)if(weights[k]){
+   const m=mats[joints[k]],w=weights[k]
+   px+=w*(x*m[0]+y*m[4]+z*m[8]+m[12]);py+=w*(x*m[1]+y*m[5]+z*m[9]+m[13]);pz+=w*(x*m[2]+y*m[6]+z*m[10]+m[14])
+   nx+=w*(a*m[0]+b*m[4]+c*m[8]);ny+=w*(a*m[1]+b*m[5]+c*m[9]);nz+=w*(a*m[2]+b*m[6]+c*m[10])
+   sum+=w
+  }
+ }
+ if(sum){
+  q.p[i]=px/sum;q.p[i+1]=py/sum;q.p[i+2]=pz/sum
+  q.n[i]=nx/sum;q.n[i+1]=ny/sum;q.n[i+2]=nz/sum
+ }else{
+  const m=world[q.id]
+  for(let d=0;d<3;d++){q.p[i+d]=x*m[d]+y*m[d+4]+z*m[d+8]+m[d+12];q.n[i+d]=a*m[d]+b*m[d+4]+c*m[d+8]}
  }
  }
  }
@@ -523,7 +647,7 @@ function readGLB(data){
  const b=block(img.bufferView)
  return new Blob([new Uint8Array(data,bin+(b.byteOffset||0),b.byteLength)],{type:img.mimeType})
  }
- return {parts,clips,update,texture,box:bounds(parts),g,bytes:data.byteLength}
+ return {parts,clips,joints,world,update,texture,box:bounds(parts),g,bytes:data.byteLength}
 }
 
 // Build a small original GLB in memory so the demo uses the same import path.
@@ -535,9 +659,9 @@ function rover(){
  }
  const parts={},pi=Math.PI,{sin,cos}=Math
  const power=(x,n)=>Math.sign(x)*Math.abs(x)**n
- let group=ident()
+ let group=ident(),joint=0
  function shape(color,x,y,z,w,h,d,round=.52,rx=0,ry=0,rz=0,axis='y'){
- const obj=parts[color]??={p:[],n:[],idx:[]}
+ const obj=parts[color]??={p:[],n:[],idx:[],bones:[]}
  const rot=(a,b,c)=>{let X=a*cos(rz)-b*sin(rz),Y=a*sin(rz)+b*cos(rz),Z=Y*sin(rx)+c*cos(rx)
  return [X*cos(ry)+Z*sin(ry),Y*cos(rx)-c*sin(rx),-X*sin(ry)+Z*cos(ry)]}
  const vec=(a,b,c)=>axis==='z'?[a,-c,b]:axis==='x'?[b,-a,c]:[a,b,c]
@@ -553,6 +677,7 @@ function rover(){
  obj.p.push(group[k]*(pos[0]+x)+group[k+4]*(pos[1]+y)+group[k+8]*(pos[2]+z)+group[12+k])
  obj.n.push(group[k]*nor[0]+group[k+4]*nor[1]+group[k+8]*nor[2])
  }
+ obj.bones.push(joint,0,0,0)
  const a=o+i*(m+1)+j
  if(i<s&&j<m)obj.idx.push(a,a+m+1,a+1,a+1,a+m+1,a+m+2)
  }
@@ -574,16 +699,21 @@ function rover(){
  box('seal',0,1.71,.68,.66,.285,.05,.36)
  for(let i=0;i<4;i++)box(i<3?'led':'alloy',-.209+.14*i,1.71,.71,.084,.143,.018,.32,0,0,-.2)
  for(let s of [-1,1]){
+ const leg=s<0?2:8
+ joint=leg
  // legs
  let x=s*.465
  box('carbon',x,.73,0,.63,.7,.71,.55)
  box('pearl',x,.761,.01,.685,.41,.75,.45)
  box('seal',x,.511,.05,.707,.2,.8,.41)
  box('accent',x,.545,.058,.737,.14,.81,.39)
+ joint=leg+1
  box('carbon',x,.147,.15,.87,.275,1.149,.42)
  box('porcelain',x,.32,.164,.868,.447,1.156,.54)
  box('trim',x,.22,.73,.462,.083,.035,.38)
+ joint=leg
  disc('alloy',s*.834,.771,0,.08,.245,.245,'x')
+ joint=leg+3
  // shoulder, elbow, gloves
  box('seal',s*.829,1.898,0,.42,.54,.59,.55)
  box('accent',s*1.017,1.858,0,.548,.583,.756,.63,0,0,s*.21)
@@ -591,14 +721,18 @@ function rover(){
  disc('carbon',s*1.324,1.874,0,.05,.278,.278,'x')
  disc('alloy',s*1.35,1.874,0,.04,.138,.138,'x')
  box('carbon',s*1.09,1.505,.029,.491,.474,.564,.78)
+ joint=leg+4
  box('porcelain',s*1.157,1.237,.118,.568,.625,.69,.49,.21,0,s*.1)
  box('accent',s*1.188,1.049,.166,.568,.126,.68,.45,.21,0,s*.1)
  box('seal',s*1.19,.925,.21,.483,.177,.551,.47,.21)
+ joint=leg+5
  box('trim',s*1.174,.782,.249,.478,.366,.526,.58)
  for(let i=0;i<3;i++)box('carbon',s*1.207,.726,.097+i*.174,.466,.281,.16,.5)
  box('carbon',s*.994,.817,.442,.198,.278,.236,.68,.12)
+ joint=0
  disc('alloy',s*.515,1.56,.564,.078,.078,.045)
  }
+ joint=1
  // Helmet and face
  group=trs({translation:[0,3.007,0],rotation:[0,-.062,0,Math.sqrt(1-.062**2)]})
  box('pearl',0,.015,-.09,2.49,1.68,1.89,.635)
@@ -622,16 +756,45 @@ function rover(){
  box('accent',.903,1.336,-.119,.216,.216,.216,1)
  const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[]}],materials:[],bufferViews:[],accessors:[],buffers:[]}
  let offset=0,arrays=[]
- function put(a,idx=false){
+ function put(a,idx=false,type=idx?'SCALAR':'VEC3'){
  let i=arrays.length;arrays.push(a)
  json.bufferViews.push({buffer:0,byteOffset:offset,byteLength:a.byteLength})
- json.accessors.push({bufferView:i,count:idx?a.length:a.length/3,componentType:idx?5125:5126,type:idx?'SCALAR':'VEC3'})
+ json.accessors.push({bufferView:i,count:a.length/({SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[type]),componentType:idx?5125:a instanceof Uint8Array?5121:5126,type})
  offset+=a.byteLength;return i
  }
+ // Rigid weights keep the mechanical shell intact as each hinge rotates.
+ const pivots=[['Hips',-1,0,1.12,0],['Head',0,0,2.32,0]]
+ for(const side of [-1,1]){
+  const label=side<0?'Right':'Left',j=pivots.length
+  pivots.push([label+'UpLeg',0,side*.465,.97,0],[label+'Leg',j,side*.465,.51,.05],[label+'Foot',j+1,side*.465,.18,.15],
+   [label+'Arm',0,side*1.01,1.86,0],[label+'ForeArm',j+3,side*1.09,1.49,.03],[label+'Hand',j+4,side*1.19,.92,.21])
+ }
+ const inverse=[]
+ for(const [name,parent,x,y,z] of pivots){
+  const origin=parent<0?[0,0,0]:pivots[parent].slice(2)
+  const id=json.nodes.push({name,translation:vsub([x,y,z],origin),children:[]})-1
+  if(parent<0)json.scenes[0].nodes.push(id)
+  else json.nodes[parent+1].children.push(id)
+  inverse.push(...trs({translation:[-x,-y,-z]}))
+ }
+ json.nodes[0].skin=0
+ json.skins=[{joints:pivots.map((_,i)=>i+1),inverseBindMatrices:put(new Float32Array(inverse),false,'MAT4')}]
+ const times=put(new Float32Array([0,.6,1.2,1.8,2.4]),false,'SCALAR')
+ json.accessors[times].min=[0];json.accessors[times].max=[2.4]
+ function gesture(name,tracks){
+  const channels=[],samplers=[]
+  for(const [node,axis,angles] of tracks){
+   const keys=angles.flatMap(a=>{const q=[0,0,0,cos(a/2)];q[axis]=sin(a/2);return q})
+   channels.push({sampler:samplers.length,target:{node:node+1,path:'rotation'}})
+   samplers.push({input:times,output:put(new Float32Array(keys),false,'VEC4')})
+  }
+  return {name,channels,samplers}
+ }
+ json.animations=[gesture('左右观察',[[1,1,[0,.58,0,-.58,0]]]),gesture('抬臂示意',[[11,0,[0,-.75,-.75,-.75,0]],[12,0,[0,-1.08,-.84,-1.08,0]],[13,2,[0,.3,-.3,.3,0]]])]
  for(let [name,o] of Object.entries(parts)){
  let [hex,roughnessFactor,metallicFactor,emissiveFactor]=paint[name],baseColorFactor=[16,8,0].map(n=>(((hex>>n)&255)/255)**2.2).concat(1)
  let material=json.materials.push({name,pbrMetallicRoughness:{baseColorFactor,roughnessFactor,metallicFactor},emissiveFactor})-1
- json.meshes[0].primitives.push({attributes:{POSITION:put(new Float32Array(o.p)),NORMAL:put(new Float32Array(o.n))},indices:put(new Uint32Array(o.idx),true),material})
+ json.meshes[0].primitives.push({attributes:{JOINTS_0:put(new Uint8Array(o.bones),false,'VEC4'),WEIGHTS_0:put(new Float32Array(o.bones.map((_,i)=>i%4?0:1)),false,'VEC4'),POSITION:put(new Float32Array(o.p)),NORMAL:put(new Float32Array(o.n))},indices:put(new Uint32Array(o.idx),true),material})
  }
  json.buffers.push({byteLength:offset})
  let str=JSON.stringify(json),bytes=new TextEncoder().encode(str.padEnd(Math.ceil(str.length/4)*4)),ab=new ArrayBuffer(28+bytes.length+offset)
@@ -852,7 +1015,7 @@ function render(){
    paint(model,x,width,h,eye,basis,state,displayBox(model),fov)
   })
  }finally{gl.disable(gl.SCISSOR_TEST)}
- drawAxes();dirty=false
+ drawRig(eye);drawAxes();dirty=false
 }
 // Subject export always fills the entire buffer with just the selected model.
 function drawScene(w,h,eye,basis,state,box,fov){
@@ -937,28 +1100,26 @@ el('axes').onclick=e=>{let g=e.target.closest('g');if(g)setView(+g.dataset.v)}
 view.onchange=()=>setView(view.selectedIndex)
 function info(){
  const o=scene,g=o.g,n=v=>v.toLocaleString('en-US')
- let rows=[['文件名',o.name],['文件大小',(o.bytes/1048576).toFixed(2)+' MB'],['格式','GLB '+g.asset.version],['网格',n(g.meshes.length)],['顶点',n(o.parts.reduce((s,p)=>s+p.p.length/3,0))],['三角面',n(o.parts.reduce((s,p)=>s+(p.mode===4?Math.floor(p.idx.length/3):p.mode>4?p.idx.length-2:0),0))],['材质',g.materials?.length||0],['贴图',g.images?.length||0],['动画',o.clips.length],...o.box.dim.map((v,i)=>['XYZ'[i]+' 轴尺寸',+v.toPrecision(5)+' m'])]
+ let rows=[['文件名',o.name],['文件大小',(o.bytes/1048576).toFixed(2)+' MB'],['格式','GLB '+g.asset.version],['网格',n(g.meshes.length)],['顶点',n(o.parts.reduce((s,p)=>s+p.p.length/3,0))],['三角面',n(o.parts.reduce((s,p)=>s+(p.mode===4?Math.floor(p.idx.length/3):p.mode>4?p.idx.length-2:0),0))],['材质',g.materials?.length||0],['贴图',g.images?.length||0],['蒙皮关节',o.joints.length],['内置动画',o.clips.length],...o.box.dim.map((v,i)=>['XYZ'[i]+' 轴尺寸',+v.toPrecision(5)+' m'])]
  el('info').replaceChildren()
  for(let [i,row] of rows.entries()){
- if([0,3,9].includes(i))el('info').append(document.createElement('section'))
+ if([0,3,10].includes(i))el('info').append(document.createElement('section'))
  const div=document.createElement('div');div.className='row'
  row.forEach((v,i)=>{let e=document.createElement(i?'b':'span');e.textContent=v;div.append(e)})
  el('info').lastChild.append(div)
  }
 }
-function play(v){scene.playing=v;el('play').innerHTML=icon(v?'pause':'play');el('play').title=v?'暂停动画':'播放动画'}
-el('play').onclick=()=>play(!scene.playing)
-clip.onchange=()=>{
- scene.time=0;scene.clipIndex=clip.selectedIndex
- scene.update(scene.clips[scene.clipIndex],0);scene.syncMesh=true;dirty=true
-}
 el('help').onclick=()=>el('dialog').showModal();el('close').onclick=()=>el('dialog').close()
 el('small').onclick=()=>document.body.classList.toggle('panel')
 el('shade').onclick=()=>document.body.classList.remove('panel')
-for(let tab of ['displayTab','infoTab'])el(tab).onclick=()=>{
- const a=tab==='displayTab'
- el('displayTab').setAttribute('aria-selected',a);el('infoTab').setAttribute('aria-selected',!a)
- el('settings').hidden=!a;el('info').hidden=a
+const sidebar={displayTab:'settings',motionTab:'motionPanel',infoTab:'info'}
+for(const tab of Object.keys(sidebar))el(tab).onclick=()=>{
+ for(const [key,panel] of Object.entries(sidebar)){
+  el(key).setAttribute('aria-selected',tab===key)
+  el(panel).hidden=tab!==key
+ }
+ if(el('motionPanel').parentElement)el('motionPanel').parentElement.scrollTop=0
+ if(tab==='motionTab'&&scene){syncMotion();dirty=true}
 }
 function setSwitch(id,val){state[id]=val;el(id).setAttribute('aria-checked',val);dirty=true}
 for(let e of all('.switch'))e.onclick=()=>setSwitch(e.id,!state[e.id])
@@ -1009,6 +1170,7 @@ canvas.ondblclick=fit
 canvas.onpointerdown=e=>{
  if(!scene)return
  if(models.length===2&&!pointers.size)selectModel(models[sideAt(e.clientX)])
+ if(!pointers.size)pickJoint(e)
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>pointers.delete(e.pointerId)
@@ -1032,11 +1194,7 @@ function frame(now){
  const dt=Math.min(.1,(now-then)/1000);then=now
  if(el('assets').open){requestAnimationFrame(frame);return}
  if(state.spin&&scene&&!pointers.size){az+=dt*.48;view.selectedIndex=0;dirty=true}
- for(const model of models)if(model.playing){
-  const c=model.clips[model.clipIndex]
-  model.time=(model.time+dt)%(c.duration||1)
-  model.update(c,model.time);model.syncMesh=dirty=true
- }
+ for(const model of models)if(model.playing)advanceMotion(model,dt)
  if(dirty){if(scene)render();else emptyView()}
  requestAnimationFrame(frame)
 }
@@ -1049,6 +1207,294 @@ function emptyView(){
  gl.uniform1i(u.flags,+state.grid+4*state.gradient);gl.drawArrays(gl.TRIANGLES,0,3);dirty=false
 }
 requestAnimationFrame(frame)
+
+// A pose is always evaluated from the file's transforms, never from the last frame.
+function axisTurn(axis,degrees){
+ const half=degrees*Math.PI/360,rotation=[0,0,0,Math.cos(half)]
+ rotation[axis]=Math.sin(half)
+ return trs({rotation})
+}
+function localTurn(angles){
+ return angles.reduce((m,a,i)=>a?mul(m,axisTurn(i,a)):m,ident())
+}
+// Rotate about a joint's world pivot without rotating its translation.
+function pivotTurn(m,axis,angle){
+ const turned=mul(axisTurn(axis,angle),m)
+ for(let i=12;i<15;i++)turned[i]=m[i]
+ return turned
+}
+function stepPreview(o){
+ // Recognize common Mixamo, GTA and biped limb names. Require both leg chains.
+ const limbs=new Map()
+ for(const j of o.joints){
+  const label=j.name.toLowerCase().replace(/^.*:|^mixamorig|^bip\d+|^skel_/g,'')
+   .replace(/_0\d+$/,'').replace(/[\s_.-]/g,'').replace(/^left/,'l').replace(/^right/,'r')
+  const side=label[0],part=label.slice(1)
+  if(!['l','r'].includes(side))continue
+  const kind=({thigh:'hip',upleg:'hip',upperleg:'hip',calf:'knee',leg:'knee',lowerleg:'knee',foot:'foot',
+   arm:'arm',upperarm:'arm',forearm:'elbow',lowerarm:'elbow'})[part]
+  if(kind)limbs.set(side+kind,j)
+ }
+ const actions=new Map()
+ for(const side of ['l','r']){
+  const limb=kind=>limbs.get(side+kind)
+  const hip=limb('hip'),knee=limb('knee'),foot=limb('foot')
+  if(!hip||!knee||knee.parent!==hip.id||o.world[hip.id][13]<=o.world[knee.id][13])return null
+  const sign=side==='l'?1:-1
+  // Bend only the raised leg. Keep the supporting foot in its rest pose.
+  const lift=s=>Math.max(0,sign*s)**2
+  actions.set(hip.id,(m,s)=>pivotTurn(m,0,-31*lift(s)))
+  actions.set(knee.id,(m,s)=>pivotTurn(m,0,52*lift(s)))
+  if(foot?.parent===knee.id)actions.set(foot.id,(m,s)=>pivotTurn(m,0,-17*lift(s)))
+  const arm=limb('arm'),elbow=limb('elbow')
+  if(arm&&elbow?.parent===arm.id){
+   const a=o.world[arm.id],b=o.world[elbow.id]
+   const spread=Math.atan2(b[12]-a[12],a[13]-b[13])*180/Math.PI
+   const down=-Math.sign(spread)*Math.min(82,Math.max(0,Math.abs(spread)-13))
+   actions.set(arm.id,(m,s)=>pivotTurn(pivotTurn(m,2,down),0,sign*19*s))
+   actions.set(elbow.id,(m,s)=>pivotTurn(m,0,-12+sign*7*s))
+  }
+ }
+ return {name:'原地踏步',duration:1.25,preview(id,m,t){
+  const fn=actions.get(id)
+  if(!fn)return m
+  const phase=t*2*Math.PI/1.25
+  return fn(m,Math.sin(phase))
+ }}
+}
+function initMotion(o){
+ const selected=o.joints.find(j=>/^(skel_|mixamorig:)?(head|neck)(_[0-9]+)?$/i.test(j.name))||o.joints[0]
+ const motion=o.motion={selected:selected?.id,angles:new Map(),offsets:new Map(),visible:null,
+  resting:true,speed:1,loop:true,points:[],axis:0,filter:'',source:o.clips.length?'clip':'rest'}
+ motion.step=stepPreview(o)
+ if(!o.clips.length&&o.joints.length)motion.source=motion.step?'step':'sweep'
+ motion.sweep={name:'单关节试动',duration:2,preview:(id,m,t)=>id===motion.selected?mul(m,axisTurn(motion.axis,24*Math.sin(Math.PI*t))):m}
+}
+function activeMotion(o){
+ const r=o.motion
+ return r.source==='clip'?o.clips[o.clipIndex]:r.source==='rest'?null:r[r.source]
+}
+function poseAt(o,time,resting=false){
+ o.motion.resting=resting
+ const a=resting?null:activeMotion(o)
+ o.time=time
+ o.update(a?.tracks?a:null,time,o.motion.offsets,a?.preview)
+ o.syncMesh=dirty=true
+}
+function advanceMotion(o,dt){
+ const a=activeMotion(o)
+ if(!a?.duration){o.playing=false;return}
+ let t=o.time+dt*o.motion.speed
+ if(t>=a.duration){
+  if(o.motion.loop)t%=a.duration
+  else{t=a.duration;o.playing=false}
+ }
+ poseAt(o,t)
+ if(o===scene)syncTransport()
+}
+function syncTransport(){
+ const a=activeMotion(scene),end=a?.duration||0
+ const seek=el('motionTime'),on=scene.playing
+ seek.max=end||1;seek.value=scene.time
+ seek.style.setProperty('--fill',(end?100*scene.time/end:0)+'%')
+ el('timeCode').textContent=scene.time.toFixed(2)+' / '+end.toFixed(2)+' s'
+ for(const id of ['motionPlay','play']){
+  const b=el(id),label=on?'暂停':'播放'
+  if(b.title!==label){
+   b.title=label;b.setAttribute('aria-label',label)
+   b.innerHTML=icon(on?'pause':'play')+(id==='motionPlay'?label:'')
+  }
+  b.disabled=!end
+ }
+ for(const id of ['motionTime','prevFrame','nextFrame'])el(id).disabled=!end
+}
+function togglePlay(){
+ const a=activeMotion(scene)
+ if(!a?.duration)return
+ if(!scene.playing&&scene.time>=a.duration)poseAt(scene,0)
+ scene.playing=!scene.playing
+ syncTransport()
+}
+function selectMotion(value,start=false){
+ const r=scene.motion
+ if(value.startsWith('file:')){
+  scene.clipIndex=Number(value.slice(5));r.source='clip'
+ }else r.source=value
+ poseAt(scene,0)
+ scene.playing=!!(start&&activeMotion(scene)?.duration)
+ syncMotion()
+}
+function jointOptions(){
+ const r=scene.motion,term=r.filter.trim().toLowerCase()
+ const list=scene.joints.filter(j=>j.name.toLowerCase().includes(term)||String(j.id)===term)
+ const select=el('jointList')
+ select.replaceChildren(...list.map(j=>new Option(j.name+'  ·  '+j.id,j.id)))
+ select.disabled=!list.length
+ if(!list.length)select.append(new Option('无匹配关节',''))
+ else if(list.some(j=>j.id===r.selected))select.value=r.selected
+ else{
+  select.prepend(new Option('选择匹配关节 ('+list.length+')',''))
+  select.value=''
+ }
+}
+function syncJoint(){
+ const r=scene.motion,j=scene.joints.find(b=>b.id===r.selected)
+ if(!j)return
+ const parent=scene.joints.find(b=>b.id===j.parent)
+ el('jointLabel').textContent=j.name
+ el('jointParent').textContent=parent?'↑ '+parent.name:'根关节'
+ el('jointParent').disabled=!parent
+ const angles=r.angles.get(j.id)||[0,0,0]
+ for(const [i,k] of ['X','Y','Z'].entries()){
+  const slider=el('rotate'+k)
+  slider.value=angles[i]
+  slider.style.setProperty('--fill',(50+angles[i]/3.6)+'%')
+  el('degrees'+k).textContent=angles[i]+'°'
+ }
+ el('clearJoint').disabled=!r.offsets.has(j.id)
+ el('poseCount').textContent=r.offsets.size?'已调 '+r.offsets.size+' 个':'局部旋转'
+}
+function chooseJoint(id){
+ const r=scene.motion
+ r.selected=id;r.filter='';el('jointSearch').value=''
+ jointOptions();syncJoint()
+ if(r.source==='sweep'&&!r.resting)poseAt(scene,scene.time)
+ dirty=true
+}
+function syncMotion(){
+ if(!scene.motion)initMotion(scene)
+ const r=scene.motion,n=scene.joints.length,clips=scene.clips.length
+ if(!el('motionPanel').hidden&&r.visible===null)r.visible=!!n
+ el('jointTotal').textContent=n
+ el('skinTotal').textContent=scene.parts.filter(q=>q.skin).length
+ el('clipTotal').textContent=clips
+ el('motionStatus').textContent=n?'显示骨骼':clips?'节点或形变动画':'无蒙皮骨骼'
+ el('showRig').disabled=!n
+ el('showRig').setAttribute('aria-checked',!!r.visible)
+ el('jointControls').hidden=!n
+ el('transport').hidden=!n&&!clips
+ el('noMotion').hidden=!!n
+ el('noMotion').textContent=clips?'模型有动画片段，但没有可调的蒙皮关节。':'未发现蒙皮关节或动画。可打开带骨骼的 GLB，或在帮助中打开机器人示例。'
+ el('clipHint').hidden=!n||!!clips
+ el('motionSpeed').value=r.speed;el('motionLoop').setAttribute('aria-checked',r.loop)
+ const choices=scene.clips.map((a,i)=>['文件 · '+a.name,'file:'+i])
+ if(r.step)choices.push(['测试 · 原地踏步','step'])
+ if(n)choices.push(['测试 · 单关节试动','sweep'])
+ const key=r.source==='clip'?'file:'+scene.clipIndex:r.source
+ for(const list of [clip,el('motionSource')]){
+  list.replaceChildren(...choices.map(([text,value])=>new Option(text,value)))
+  list.value=key
+ }
+ el('clips').hidden=!choices.length
+ el('motionTab').classList.toggle('hasRig',!!n)
+ el('sweepAxis').hidden=r.source!=='sweep'
+ el('testAxis').value=r.axis
+ el('clipHint').textContent='文件未带动作。选择测试动作后点击播放，或直接调整关节。'
+ el('jointSearch').value=r.filter
+ jointOptions();syncJoint();syncTransport()
+}
+el('play').onclick=el('motionPlay').onclick=togglePlay
+clip.onchange=el('motionSource').onchange=e=>selectMotion(e.target.value,scene.playing)
+el('motionSpeed').onchange=e=>{scene.motion.speed=Number(e.target.value)}
+el('motionLoop').onclick=()=>{
+ const r=scene.motion;r.loop=!r.loop;el('motionLoop').setAttribute('aria-checked',r.loop)
+}
+function seekMotion(time){
+ scene.playing=false
+ poseAt(scene,Math.max(0,Math.min(activeMotion(scene)?.duration||0,time)))
+ syncTransport()
+}
+el('motionTime').oninput=e=>seekMotion(Number(e.target.value))
+el('prevFrame').onclick=()=>seekMotion(scene.time-1/30)
+el('nextFrame').onclick=()=>seekMotion(scene.time+1/30)
+el('testAxis').onchange=e=>{scene.motion.axis=Number(e.target.value);poseAt(scene,scene.time)}
+el('showRig').onclick=()=>{
+ const r=scene.motion;r.visible=!r.visible
+ el('showRig').setAttribute('aria-checked',r.visible);dirty=true
+}
+el('jointSearch').oninput=e=>{scene.motion.filter=e.target.value;jointOptions()}
+el('jointSearch').onkeydown=e=>{
+ if(e.key==='Enter'&&!el('jointList').disabled)chooseJoint(Number([...el('jointList').options].find(o=>o.value!=='').value))
+}
+el('jointList').onchange=e=>{if(e.target.value!=='')chooseJoint(Number(e.target.value))}
+el('jointParent').onclick=()=>chooseJoint(scene.joints.find(j=>j.id===scene.motion.selected).parent)
+function setAngles(angles){
+ const r=scene.motion,id=r.selected
+ if(angles.some(Boolean)){r.angles.set(id,angles);r.offsets.set(id,localTurn(angles))}
+ else{r.angles.delete(id);r.offsets.delete(id)}
+ scene.playing=false;poseAt(scene,scene.time,r.resting);syncTransport();syncJoint()
+}
+for(const [i,k] of ['X','Y','Z'].entries()){
+ el('rotate'+k).oninput=e=>{
+  const r=scene.motion,angles=(r.angles.get(r.selected)||[0,0,0]).slice()
+  angles[i]=Number(e.target.value);setAngles(angles)
+ }
+}
+el('clearJoint').onclick=()=>setAngles([0,0,0])
+el('clearPose').onclick=()=>{
+ const r=scene.motion
+ r.offsets.clear();r.angles.clear();scene.playing=false
+ poseAt(scene,0,true);syncMotion()
+}
+// The 2D guide uses the same perspective and split viewports as WebGL.
+// It is intentionally excluded from model screenshots and AI subject exports.
+function drawRig(eye){
+ const overlay=el('rigOverlay')
+ overlay.hidden=!models.some(o=>o.motion?.visible)
+ if(overlay.hidden)return
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio||1)
+ if(!w||!h)return
+ const ctx=overlay.getContext('2d')
+ if(overlay.width!==Math.round(w*dpr))overlay.width=Math.round(w*dpr)
+ if(overlay.height!==Math.round(h*dpr))overlay.height=Math.round(h*dpr)
+ ctx.setTransform(1,0,0,1,0,0)
+ ctx.clearRect(0,0,overlay.width,overlay.height)
+ ctx.scale(dpr,dpr)
+ for(const [i,o] of models.entries()){
+  const r=o.motion
+  if(!r?.visible)continue
+  const box=displayBox(o),pane=w/models.length,points=new Map()
+  ctx.save();ctx.beginPath();ctx.rect(i*pane,0,pane,h);ctx.clip()
+  for(const {id,parent} of o.joints){
+   const m=o.world[id],p=box.center.map((c,k)=>(m[k+12]-c)/box.size-eye[k])
+   const depth=-dot(p,basis.slice(6))
+   if(depth<=.001)continue
+   const scale=h/(2*fov*depth),x=(i+.5)*pane+scale*dot(p,basis.slice(0,3)),y=h/2-scale*dot(p,basis.slice(3,6))
+   points.set(id,{id,parent,x,y,depth})
+  }
+  r.points=Array.from(points.values())
+  const lines=selected=>{
+   ctx.beginPath()
+   for(const p of r.points){
+    const q=points.get(p.parent)
+    if(!q||selected!==(r.selected===p.id||r.selected===p.parent))continue
+    ctx.moveTo(q.x,q.y);ctx.lineTo(p.x,p.y)
+   }
+   ctx.lineCap='round';ctx.strokeStyle='#151427bb';ctx.lineWidth=selected?5:3.5;ctx.stroke()
+   ctx.strokeStyle=selected?'#ffc16e':'#61e7d8';ctx.lineWidth=selected?3:1.6;ctx.stroke()
+  }
+  lines(false);lines(true)
+  function mark(p,selected){
+   ctx.beginPath();ctx.arc(p.x,p.y,selected?5:2.8,0,Math.PI*2)
+   ctx.fillStyle=selected?'#ffb14a':'#d4fff9';ctx.fill()
+   ctx.strokeStyle=selected?'#fff':'#134340';ctx.lineWidth=1.3;ctx.stroke()
+  }
+  for(const p of r.points)mark(p,false)
+  if(points.has(r.selected))mark(points.get(r.selected),true)
+  ctx.restore()
+ }
+}
+function pickJoint(e){
+ const r=scene.motion
+ if(!r?.visible||e.button!==0||e.shiftKey)return
+ const rect=canvas.getBoundingClientRect()
+ let best=e.pointerType==='touch'?16:10,hit
+ for(const p of r.points){
+  const distance=Math.hypot(e.clientX-rect.left-p.x,e.clientY-rect.top-p.y)
+  if(distance<best||(distance===best&&p.depth<hit?.depth)){hit=p;best=distance}
+ }
+ if(hit){chooseJoint(hit.id);el('motionTab').click()}
+}
 
 // models is in screen order. scene is the active model for the sidebar and AI export.
 const fileInput=el('file'),drop=el('drop'),busy=el('busy')
@@ -1068,10 +1514,7 @@ function selectModel(model,force=false){
    el('select'+id).setAttribute('aria-pressed',o===scene)
   })
  }
- el('clips').hidden=!scene.clips.length
- clip.replaceChildren(...scene.clips.map((a,i)=>new Option(a.name,i)))
- if(scene.clips.length)clip.selectedIndex=scene.clipIndex
- play(scene.playing)
+ syncMotion()
  info()
 }
 function displayModels(next,active,resetView){
